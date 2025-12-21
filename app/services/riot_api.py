@@ -320,75 +320,83 @@ class RiotService:
     # =================================================================
     def sync_nuzlocke_matches(self, run, puuid):
         """
-        1. Mira cuándo fue la última vez que actualizamos.
-        2. Si fue hace poco (< 2 min), NO hace nada (ahorra petición).
-        3. Si hace falta, pide a Riot las últimas partidas.
-        4. Filtra y GUARDA en la base de datos las que no tengamos.
+        Sincronización Multijugador:
+        Al procesar las partidas de un jugador, revisa si los otros 9 participantes
+        también son usuarios de la app con Nuzlockes activos.
         """
-        # A. CONTROL DE TIEMPO (Solo actualizamos cada 2 minutos máximo)
         ahora = datetime.utcnow()
+        # Control de tiempo para no saturar la API
         if run.last_update and (ahora - run.last_update) < timedelta(minutes=2):
-            print("⏳ [CACHE] Usando historial local (actualizado hace poco).")
             return
         
-        print("🌍 [RIOT API] Buscando partidas nuevas...")
+        print(f"🌍 [RIOT API] Escaneando partidas de {run.user_id} para el grupo...")
         
-        # B. PREPARAR LISTA DE CAMPEONES VÁLIDOS
-        active_champs = [c.champion_id.lower() for c in run.champions]
-        if 'wukong' in active_champs: active_champs.append('monkeyking')
-        if 'monkeyking' in active_champs: active_champs.append('wukong')
-
-        start_timestamp_ms = run.start_date.timestamp() * 1000
-
         try:
-            # Pedimos 20 partidas para cubrir si jugó muchas seguidas
+            # Buscamos partidas de Flex (queue 440)
             url = f"https://{Config.REGION_ACCOUNT}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?start=0&count=20&queue=440"
             ids = requests.get(url, headers=self.headers).json()
             
-            nuevas_encontradas = 0
-            
             for m_id in ids:
-                # 1. ¿Ya la tenemos guardada? Si sí, saltamos.
-                exists = NuzlockeMatch.query.filter_by(match_id=m_id).first()
-                if exists: continue
-
-                # 2. Descargar detalles
                 match_data = self._get_match_raw(m_id)
                 if not match_data: continue
                 info = match_data['info']
 
-                # 3. Filtro de FECHA (No guardar partidas viejas)
-                if info.get('gameCreation', 0) < start_timestamp_ms: continue
-
-                # 4. Filtro de JUGADOR y CAMPEÓN
-                me = next((p for p in info['participants'] if p['puuid'] == puuid), None)
-                if me and me['championName'].lower() in active_champs:
+                # --- EL CAMBIO ESTÁ AQUÍ: BARRIDO DE LOS 10 PARTICIPANTES ---
+                for participant in info['participants']:
+                    p_puuid = participant['puuid']
                     
-                    # 5. GUARDAR EN BASE DE DATOS
-                    new_match = NuzlockeMatch(
-                        run_id=run.id,
-                        match_id=m_id,
-                        champion_name=me['championName'],
-                        win=me['win'],
-                        kda=f"{me['kills']}/{me['deaths']}/{me['assists']}",
-                        date=info['gameCreation'],
-                        # Guardamos info mínima en JSON para mostrar rápido
-                        match_data_json=json.dumps({
-                             'cs': me['totalMinionsKilled'] + me['neutralMinionsKilled'],
-                             'duration': f"{info['gameDuration']//60}m {info['gameDuration']%60}s",
-                             'img': f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{me['championName']}.png"
-                        })
-                    )
-                    db.session.add(new_match)
-                    nuevas_encontradas += 1
+                    # 1. ¿Este participante es un usuario registrado en nuestra base de datos?
+                    # Buscamos al usuario por su PUUID
+                    target_user = User.query.filter_by(riot_puuid=p_puuid).first()
+                    
+                    if target_user:
+                        # 2. Si existe, ¿tiene un Nuzlocke activo?
+                        target_run = NuzlockeRun.query.filter_by(user_id=target_user.id, is_active=True).first()
+                        
+                        if target_run:
+                            # 3. ¿Ya tiene esta partida registrada en este Nuzlocke?
+                            exists = NuzlockeMatch.query.filter_by(run_id=target_run.id, match_id=m_id).first()
+                            if exists: continue
 
-            # Actualizamos la fecha de última revisión
+                            # 4. ¿La partida ocurrió después de que este usuario empezó su Nuzlocke?
+                            if info.get('gameCreation', 0) < (target_run.start_date.timestamp() * 1000):
+                                continue
+
+                            # 5. ¿El campeón que usó está en SU nómina de Nuzlocke?
+                            p_champ = participant['championName'].lower()
+                            # Normalización para Wukong / MonkeyKing
+                            p_champ_norm = 'monkeyking' if p_champ == 'wukong' else p_champ
+                            
+                            # Sacamos la lista de campeones del Nuzlocke de ESTE usuario
+                            target_champs = [c.champion_id.lower() for c in target_run.champions]
+                            # Normalizamos también la lista del equipo
+                            target_champs_norm = ['monkeyking' if c == 'wukong' else c for c in target_champs]
+
+                            if p_champ_norm in target_champs_norm:
+                                # 6. ¡GUARDAMOS LA PARTIDA PARA ESTE USUARIO!
+                                new_match = NuzlockeMatch(
+                                    run_id=target_run.id,
+                                    match_id=m_id,
+                                    champion_name=participant['championName'],
+                                    win=participant['win'],
+                                    kda=f"{participant['kills']}/{participant['deaths']}/{participant['assists']}",
+                                    date=info['gameCreation'],
+                                    match_data_json=json.dumps({
+                                        'cs': participant['totalMinionsKilled'] + participant['neutralMinionsKilled'],
+                                        'duration': f"{info['gameDuration']//60}m {info['gameDuration']%60}s",
+                                        'img': f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{participant['championName']}.png"
+                                    })
+                                )
+                                db.session.add(new_match)
+                                print(f"✨ Partida {m_id} anotada a {target_user.riot_name} ({participant['championName']})")
+
+            # Marcamos la última actualización del Nuzlocke que disparó la búsqueda
             run.last_update = ahora
             db.session.commit()
-            print(f"✅ Sincronización completa. {nuevas_encontradas} partidas nuevas guardadas.")
 
         except Exception as e:
-            print(f"❌ Error sincronizando historial: {e}")
+            db.session.rollback()
+            print(f"❌ Error en sincronización multijugador: {e}")
 
     def get_random_champs_for_roulette(self, lane, exclude_ids):
         import random
