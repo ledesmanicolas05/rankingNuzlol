@@ -532,11 +532,12 @@ class RiotService:
         except Exception as e:
             print(f"❌ Error SoloQ: {e}")
 
+
     def get_ranking_data(self):
         data = self.get_data_actualizada()
         for player in data:
             user_db = User.query.filter_by(riot_name=player['nombre_corto'], riot_tag=player['tag']).first()
-            nuz_stats = {'active': False, 'wins': 0, 'status': 'Inactivo', 'mvp_img': None, 'mvp_name': '---', 'lane_img': None, 'team': []}
+            nuz_stats = {'active': False, 'wins': 0, 'status': 'Inactivo', 'mvp_img': None, 'mvp_name': '---', 'lane_img': None, 'lane_name': 'jungle', 'team': []}
 
             if user_db:
                 run = NuzlockeRun.query.filter_by(user_id=user_db.id).order_by(NuzlockeRun.id.desc()).first()
@@ -544,10 +545,21 @@ class RiotService:
                     nuz_stats['active'] = True
                     nuz_stats['status'] = 'VIVO' if run.is_active else 'MUERTO'
                     nuz_stats['lane_img'] = Config.LANE_ICONS.get(run.lane, Config.LANE_ICONS['FILL'])
-                    
+
+                    # --- NUEVO: Mapeo para OP.GG ---
+                    opgg_map = {'TOP': 'top', 'JUNGLE': 'jungle', 'MID': 'mid', 'MIDDLE': 'mid', 'BOTTOM': 'adc', 'SUPPORT': 'support'}
+                    nuz_stats['lane_name'] = opgg_map.get(run.lane.upper(), 'jungle')
+                    # ------------------------------
+
                     for champ in run.champions.order_by(NuzlockeChampion.position_slot):
                         img = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{champ.champion_id}.png"
-                        nuz_stats['team'].append({'name': champ.champion_id, 'img': img, 'is_alive': champ.is_alive})
+                        nuz_stats['team'].append({
+                            'name': champ.champion_id, 
+                            'img': img, 
+                            'is_alive': champ.is_alive,
+                            # Añadimos la URL ya construida aquí para facilitar el JS
+                            'opgg_url': f"https://www.op.gg/champions/{champ.champion_id.lower()}/build/{nuz_stats['lane_name']}"
+                        })
 
                     wins = NuzlockeMatch.query.filter_by(run_id=run.id, win=True).count()
                     nuz_stats['wins'] = wins
