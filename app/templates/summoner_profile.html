@@ -1,0 +1,638 @@
+{% extends "base.html" %}
+
+{% block title %}Perfil {{ player.nombre_corto }} - Nuzlol{% endblock %}
+
+{% block content %}
+
+<style>
+    /* --- Modales y General --- */
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); display: none; justify-content: center; align-items: center; z-index: 10000; backdrop-filter: blur(5px); }
+    .modal-lol-container { background: #0f1216; border: 2px solid #c8aa6e; width: 90%; max-width: 800px; max-height: 85vh; display: flex; flex-direction: column; border-radius: 8px; box-shadow: 0 0 30px rgba(200, 170, 110, 0.2); }
+    .lol-champion-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 15px; }
+    .grid-champ-container { cursor: pointer; text-align: center; }
+    .grid-champ-img { width: 60px; height: 60px; border: 1px solid #444; transition: 0.2s; border-radius: 4px; }
+    .grid-champ-container:hover .grid-champ-img { border-color: #c8aa6e; transform: scale(1.1); }
+    .grid-champ-name { color: #a09b8c; font-size: 0.75em; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .game-over-dimmed { opacity: 0.5; pointer-events: none; }
+
+    /* --- Toasts y Confirm --- */
+    #toast-container { position: fixed; top: 80px; right: 20px; z-index: 20000; display: flex; flex-direction: column; gap: 10px; }
+    .lol-toast { background: rgba(15, 18, 22, 0.95); border: 1px solid #c8aa6e; color: #f0e6d2; padding: 15px 25px; min-width: 250px; border-radius: 4px; box-shadow: 0 5px 15px rgba(0,0,0,0.5); opacity: 0; transform: translateX(50px); transition: all 0.3s ease; display: flex; align-items: center; gap: 10px; font-family: "Spiegel", sans-serif; }
+    .lol-toast.show { opacity: 1; transform: translateX(0); }
+    .lol-toast.success { border-left: 4px solid #2deb90; }
+    .lol-toast.error { border-left: 4px solid #ff4c4c; }
+    .lol-toast.warning { border-left: 4px solid #c8aa6e; }
+    .confirm-content { text-align: center; padding: 20px; }
+    .confirm-btns { display: flex; justify-content: center; gap: 20px; margin-top: 25px; }
+    .btn-lol-confirm { background: #1e2328; border: 1px solid #c8aa6e; color: #c8aa6e; padding: 8px 20px; cursor: pointer; transition: 0.2s; font-weight: bold; }
+    .btn-lol-confirm:hover { background: #c8aa6e; color: #0f1216; }
+    .btn-lol-cancel { background: transparent; border: 1px solid #555; color: #888; padding: 8px 20px; cursor: pointer; transition: 0.2s; }
+    .btn-lol-cancel:hover { border-color: #aaa; color: #ccc; }
+
+    /* --- ANIMACIÓN SLOT MACHINE (NUEVO) --- */
+    .slot-wrapper {
+        position: relative;
+        overflow: hidden;
+        height: 100%; width: 100%;
+    }
+    .slot-item {
+        width: 100%; height: 100%;
+        object-fit: cover;
+        transition: transform 0.4s cubic-bezier(0.45, 0.05, 0.55, 0.95), filter 0.2s;
+    }
+    /* Sale hacia arriba */
+    .slot-spin-out { transform: translateY(-100%); filter: blur(4px); }
+    /* Prepara entrada desde abajo */
+    .slot-pre-enter { transform: translateY(100%); filter: blur(4px); }
+    /* Entra a su lugar */
+    .slot-spin-in { transform: translateY(0); filter: none; }
+    
+    .text-fade { transition: opacity 0.2s; }
+    .faded-out { opacity: 0; }
+</style>
+
+<input type="hidden" id="data-nuz-mvp-img" value="{{ nuzlocke_mvp.img if nuzlocke_mvp else 'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/29.png' }}">
+<input type="hidden" id="data-nuz-mvp-name" value="{{ nuzlocke_mvp.name if nuzlocke_mvp else '---' }}">
+<input type="hidden" id="data-nuz-mvp-sub" value="{{ nuzlocke_mvp.wins ~ ' Victorias' if nuzlocke_mvp else 'Sin victorias' }}">
+<input type="hidden" id="data-nuz-role-img" value="{{ nuzlocke_lane_img }}">
+<input type="hidden" id="data-nuz-role-title" value="Rol Nuzlol">
+<input type="hidden" id="data-nuz-role-sub" value="{{ nuzlocke.lane if nuzlocke else '---' }}">
+
+<input type="hidden" id="data-solo-mvp-img" value="{{ solo_data.main_champ_img }}">
+<input type="hidden" id="data-solo-mvp-name" value="{{ solo_data.main_champ_name }}">
+<input type="hidden" id="data-solo-mvp-sub" value="Mejor Maestría">
+<input type="hidden" id="data-solo-role-img" value="{{ solo_data.main_role_img }}">
+<input type="hidden" id="data-solo-role-title" value="Rol SoloQ">
+<input type="hidden" id="data-solo-role-sub" value="{{ solo_data.main_role_name }}">
+
+
+<div class="profile-hero">
+    <div class="hero-side">
+        {% if nuzlocke or solo_data %}
+            <div class="hero-img-wrapper" style="width: 80px; height: 80px; overflow: hidden;">
+                <img id="header-left-img" class="slot-item" 
+                     src="{{ nuzlocke_mvp.img if nuzlocke_mvp else 'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/29.png' }}" 
+                     alt="Left Icon">
+            </div>
+            <div class="hero-text">
+                <span id="header-left-title" class="hero-title text-fade">{{ nuzlocke_mvp.name if nuzlocke_mvp else '---' }}</span>
+                <span id="header-left-sub" class="hero-subtitle text-fade">{{ nuzlocke_mvp.wins ~ ' Victorias' if nuzlocke_mvp else 'Sin victorias' }}</span> 
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="hero-center">
+        <div class="main-profile-wrapper">
+            <img src="{{ player.icon }}" alt="Icono" class="profile-icon-large">
+        </div>
+        <h1 class="profile-name">
+            {{ player.nombre_corto }} <span class="profile-tag">#{{ player.tag }}</span>
+        </h1>
+    </div>
+
+    <div class="hero-side right-side">
+        {% if nuzlocke or solo_data %}
+            <div class="hero-img-wrapper square" style="overflow: hidden;">
+                <img id="header-right-img" class="slot-item" src="{{ nuzlocke_lane_img }}" alt="Lane">
+            </div>
+            <div class="hero-text">
+                <span id="header-right-title" class="hero-title text-fade">Rol Nuzlol</span>
+                <span id="header-right-sub" class="hero-subtitle text-fade">{{ nuzlocke.lane if nuzlocke else '---' }}</span>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="profile-tabs-section">
+    <div class="tabs-line"></div>
+    <div class="tabs-buttons">
+        <button class="tab-btn" onclick="switchMode(0)">FLEX</button>
+        <button class="tab-btn active" onclick="switchMode(1)">NUZLOL</button>
+        <button class="tab-btn" onclick="switchMode(2)">SOLO/DUO</button>
+    </div>
+</div>
+
+<div class="tab-content-container">
+
+    <div id="tab-0" class="tab-pane" style="display: none;">
+        <div class="empty-state-box">
+            <h3>Historial Flex</h3>
+            <p>Próximamente disponible.</p>
+        </div>
+    </div>
+
+    <div id="tab-1" class="tab-pane active">
+        {% if nuzlocke %}
+            <div class="active-nuzlol-container" style="text-align: center; margin-top: 30px;">
+                
+                {% if is_game_over %}
+                    <div class="game-over-panel">
+                        <h1 class="title-defeat">NUZLOCKE FALLIDO</h1>
+                        <p class="text-defeat-desc">Todos tus campeones han caído.</p>
+                        <button class="btn-restart" onclick="resetNuzlocke()">REINICIAR</button>
+                    </div>
+                {% else %}
+                    <div style="margin-bottom: 20px;">
+                        <h2 style="color: #c8aa6e; letter-spacing: 2px;">DESAFÍO EN CURSO</h2>
+                        
+                        {% if nuzlocke.reward_division %}
+                            <div class="revive-banner" style="border-color: #4c9eff; color: #4c9eff; background: rgba(76, 158, 255, 0.1);" onclick="openRoulette()">
+                                🎲 ¡SUBISTE DE DIVISIÓN! TIRA LA RULETA (CLICK AQUÍ) 🎲
+                            </div>
+                        {% endif %}
+
+                        {% if nuzlocke.reward_tier %}
+                            <div class="revive-banner" onclick="handleTierReward()">
+                                {% if all_alive %}
+                                    ✨ ¡SUBISTE DE RANGO! ELIGE UN CAMPEÓN NUEVO (CLICK AQUÍ) ✨
+                                {% else %}
+                                    ✨ ¡SUBISTE DE RANGO! PUEDES REVIVIR UN CAMPEÓN (CLICK EN REVIVIR ABAJO) ✨
+                                {% endif %}
+                            </div>
+                        {% endif %}
+
+                        <div class="lane-badge">
+                            <span class="text-muted-gold">LÍNEA:</span> 
+                            <span class="text-white-bold">{{ nuzlocke.lane }}</span>
+                        </div>
+                    </div>
+                {% endif %}
+
+                <div class="{{ 'game-over-dimmed' if is_game_over }}" style="display: flex; justify-content: center; flex-wrap: wrap; gap: 20px; max-width: 800px; margin: 0 auto;">
+                    {% for champ in nuzlocke.champions %}
+                    <div style="display: flex; flex-direction: column; align-items: center; width: 90px;">
+                        <div class="champ-frame {{ 'status-alive' if champ.is_alive else 'status-dead' }}">
+                            <img src="https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/{{ champ.champion_id }}.png" 
+                                 class="{{ '' if champ.is_alive else 'img-dead' }}" 
+                                 onerror="this.src='/static/img/unknown.jpg'">
+                        </div>
+                        <p style="color: #f0e6d2; margin-top: 8px; font-weight: bold; font-size: 0.9em;">{{ champ.champion_id }}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+
+
+                    {% if nuzlocke.reward_tier and all_alive and not is_game_over %}
+                    <div class="add-slot-container" onclick="openManualRecruit()">
+                        <div class="add-slot-circle"><span class="add-slot-text">+</span></div>
+                        <p style="color: #2deb90; margin-top: 8px; font-weight: bold; font-size: 0.8em; text-align: center;">RECLUTAR</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="nuzlol-history-section" style="max-width: 800px; margin: 40px auto 0 auto; text-align: left;">
+                <div style="border-bottom: 1px solid #c8aa6e; margin-bottom: 20px; padding-bottom: 10px;">
+                    <h3 style="color: #f0e6d2; font-family: sans-serif; text-transform: uppercase; margin: 0;">Historial Flex (Nómina Activa)</h3>
+                </div>
+                
+                <div id="match-list-container" class="match-list" style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px;">
+                    {% if nuzlocke_matches %}
+                        {% for match in nuzlocke_matches %}
+                            {% include 'partials/match_card.html' %}
+                        {% endfor %}
+                    {% else %}
+                        <div style="text-align: center; padding: 30px; background: rgba(20, 20, 30, 0.6); border: 1px dashed #555; color: #a09b8c; border-radius: 8px;">
+                            <p>No se encontraron partidas recientes en Flex con estos campeones.</p>
+                        </div>
+                    {% endif %}
+                </div>
+
+                {% if nuzlocke_matches|length >= 10 %}
+                <div style="text-align: center; margin-top: 20px;">
+                    <button id="btn-load-more" onclick="loadMoreHistory()" style="background: transparent; border: 1px solid #c8aa6e; color: #c8aa6e; padding: 8px 20px; cursor: pointer; transition: 0.3s; font-weight: bold;">▼ VER MÁS ANTIGUAS</button>
+                </div>
+                {% endif %}
+            </div>
+
+        {% else %}
+            <div id="nuzlol-setup-container" class="nuzlol-setup" style="text-align: center; margin-top: 20px;">
+                <h3 style="color: #f0e6d2;">Iniciar Desafío Nuzlol</h3>
+                <div class="lane-selector" style="margin: 20px 0;">
+                    <label for="lane-select" style="color: #c8aa6e; margin-right: 10px;">Línea:</label>
+                    <select id="lane-select" onchange="updateChampionPool()" style="padding: 5px; background: #1e2328; color: white; border: 1px solid #c8aa6e;">
+                        <option value="" disabled selected>Elige una línea...</option>
+                        <option value="TOP">Top</option>
+                        <option value="JUNGLE">Jungla</option>
+                        <option value="MID">Mid</option>
+                        <option value="BOTTOM">ADC</option>
+                        <option value="SUPPORT">Soporte</option>
+                    </select>
+                </div>
+                <div class="champion-slots-container" style="display: flex; justify-content: center; gap: 15px; margin-bottom: 30px;">
+                    {% for i in range(1, 7) %}
+                    <div class="setup-slot" id="slot-{{ i }}" onclick="openChampSelector('{{ i }}')">
+                        <div class="slot-placeholder">+</div>
+                        <input type="hidden" name="champ_{{ i }}" id="input-champ-{{ i }}">
+                        <img src="" class="slot-img-preview" id="img-slot-{{ i }}">
+                    </div>
+                    {% endfor %}
+                </div>
+                <button id="btn-start-nuzlol" class="btn-nuzlol" onclick="saveNuzlol()" disabled style="background: #c8aa6e; color: #0f1216; padding: 10px 20px; border: none; font-weight: bold; cursor: pointer; opacity: 0.5;">FALTAN 6 CAMPEONES</button>
+            </div>
+        {% endif %}
+    </div>
+
+    <div id="tab-2" class="tab-pane" style="display: none;">
+        <div class="nuzlol-history-section" style="max-width: 800px; margin: 40px auto 0 auto; text-align: left;">
+            <div style="border-bottom: 1px solid #c8aa6e; margin-bottom: 20px; padding-bottom: 10px;">
+                <h3 style="color: #f0e6d2; font-family: sans-serif; text-transform: uppercase; margin: 0;">Historial Solo/Duo</h3>
+            </div>
+            
+            <div class="match-list" style="display: flex; flex-direction: column; gap: 10px;">
+                {% if solo_data and solo_data.matches %}
+                    {% for match in solo_data.matches %}
+                        {% include 'partials/match_card.html' %}
+                    {% endfor %}
+                {% else %}
+                    <div style="text-align: center; padding: 30px; background: rgba(20, 20, 30, 0.6); border: 1px dashed #555; color: #a09b8c; border-radius: 8px;">
+                        <p>No se encontraron partidas recientes de Solo/Duo.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="roulette-modal" class="roulette-overlay">
+    <div class="roulette-title">RULETA DE DIVISIÓN</div>
+    <div class="roulette-container"><div class="roulette-pointer-top"></div><div class="roulette-track" id="roulette-track"></div><div class="roulette-pointer-bottom"></div></div>
+    <div class="roulette-actions">
+        <button id="btn-spin" class="btn-roulette btn-start" onclick="spinRoulette()">GIRAR</button>
+        <button id="btn-add" class="btn-roulette btn-add" onclick="confirmRouletteAdd()">AÑADIR</button>
+        <button id="btn-roll" class="btn-roulette btn-roll" onclick="startGamble()">ROLL?</button>
+    </div>
+</div>
+
+<div id="champ-modal" class="modal-overlay">
+    <div class="modal-lol-container">
+        <div class="modal-header"><h4 id="modal-title">SELECCIONA CAMPEÓN</h4><span class="close-btn" onclick="closeModal()">&times;</span></div>
+        <div class="search-container"><input type="text" id="champ-search-input" class="search-input-modal" placeholder="Buscar..." onkeyup="filterChampions()"></div>
+        <div id="champion-grid-scroll-area" class="scroll-area-modal"><div id="champion-grid" class="lol-champion-grid"></div></div>
+    </div>
+</div>
+
+<div id="toast-container"></div>
+
+<div id="confirm-modal" class="modal-overlay" style="z-index: 30000;">
+    <div class="modal-lol-container" style="width: 400px; min-height: auto;">
+        <div class="modal-header"><h4 id="confirm-title" style="margin:0; color:#c8aa6e;">CONFIRMACIÓN</h4></div>
+        <div class="confirm-content">
+            <p id="confirm-message" style="color: #f0e6d2; font-size: 1.1em;">¿Estás seguro?</p>
+            <div class="confirm-btns">
+                <button id="btn-confirm-yes" class="btn-lol-confirm">ACEPTAR</button>
+                <button id="btn-confirm-no" class="btn-lol-cancel" onclick="closeConfirm()">CANCELAR</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    var currentSlot = 0;
+    var selectedChamps = new Set(); 
+    var globalChampionData = []; 
+    var mode = "SETUP"; 
+    var ddragonVersion = "15.24.1"; 
+    
+    // Variables Ruleta
+    var rouletteItems = [];
+    var winnerData = null;
+    var winnerIndex = 0;
+
+    var areAllAlive = "{{ 'true' if all_alive else 'false' }}" === "true";
+
+    // --- NUEVO SISTEMA DE NOTIFICACIONES (TOASTS) ---
+    function showToast(msg, type='warning') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = `lol-toast ${type}`;
+        let icon = '⚠️';
+        if(type==='success') icon = '✅';
+        if(type==='error') icon = '❌';
+        toast.innerHTML = `<span>${icon}</span> <span>${msg}</span>`;
+        container.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.add('show'));
+        setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3000);
+    }
+
+    // --- NUEVO SISTEMA DE CONFIRMACIÓN (CALLBACK) ---
+    let onConfirmCallback = null;
+    function showConfirm(msg, callback) {
+        document.getElementById('confirm-message').innerText = msg;
+        document.getElementById('confirm-modal').style.display = 'flex';
+        onConfirmCallback = callback;
+    }
+    function closeConfirm() {
+        document.getElementById('confirm-modal').style.display = 'none';
+        onConfirmCallback = null;
+    }
+    document.getElementById('btn-confirm-yes').onclick = function() {
+        if (onConfirmCallback) onConfirmCallback();
+        closeConfirm();
+    };
+
+    document.addEventListener('DOMContentLoaded', function() {
+            fetch("https://ddragon.leagueoflegends.com/cdn/" + ddragonVersion + "/data/es_ES/champion.json")
+                .then(res => res.json())
+                .then(data => {
+                    globalChampionData = Object.values(data.data);
+                    globalChampionData.sort((a, b) => a.name.localeCompare(b.name));
+                });
+            switchMode(1);
+        });    
+
+    // --- ANIMACIÓN SLOT (HEADER) ---
+    function animateSlot(prefix, newImgSrc, newTitle, newSub) {
+        var img = document.getElementById(prefix + '-img');
+        var title = document.getElementById(prefix + '-title');
+        var sub = document.getElementById(prefix + '-sub');
+        if (!img || !title) return;
+
+        // 1. Salida (Hacia arriba)
+        img.classList.remove('slot-spin-in');
+        img.classList.add('slot-spin-out');
+        title.classList.add('faded-out');
+        sub.classList.add('faded-out');
+
+        setTimeout(() => {
+            // 2. Cambio de datos
+            img.src = newImgSrc;
+            title.innerText = newTitle;
+            sub.innerText = newSub;
+
+            // 3. Preparar entrada (teletransportar abajo)
+            img.classList.remove('slot-spin-out');
+            img.classList.add('slot-pre-enter');
+
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    // 4. Entrada (Hacia su lugar)
+                    img.classList.remove('slot-pre-enter');
+                    img.classList.add('slot-spin-in');
+                    title.classList.remove('faded-out');
+                    sub.classList.remove('faded-out');
+                }, 50);
+            });
+        }, 300); 
+    }
+
+    // --- SWITCH MODE (CON ANIMACIÓN) ---
+    function switchMode(index) {
+        document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+            if (i === index) btn.classList.add('active'); else btn.classList.remove('active');
+        });
+        document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
+        document.getElementById('tab-' + index).style.display = 'block';
+
+        // Disparar animación solo si cambiamos entre Nuzlocke(1) y SoloQ(2)
+        var headerLeftImg = document.getElementById('header-left-img');
+        if (!headerLeftImg) return; 
+
+        var targetData = {};
+        if (index === 1) { // MODO NUZLOCKE
+            targetData = {
+                leftImg: document.getElementById('data-nuz-mvp-img').value,
+                leftTitle: document.getElementById('data-nuz-mvp-name').value,
+                leftSub: document.getElementById('data-nuz-mvp-sub').value,
+                rightImg: document.getElementById('data-nuz-role-img').value,
+                rightTitle: document.getElementById('data-nuz-role-title').value,
+                rightSub: document.getElementById('data-nuz-role-sub').value
+            };
+        } else if (index === 2) { // MODO SOLO/DUO
+            targetData = {
+                leftImg: document.getElementById('data-solo-mvp-img').value,
+                leftTitle: document.getElementById('data-solo-mvp-name').value,
+                leftSub: document.getElementById('data-solo-mvp-sub').value,
+                rightImg: document.getElementById('data-solo-role-img').value,
+                rightTitle: document.getElementById('data-solo-role-title').value,
+                rightSub: document.getElementById('data-solo-role-sub').value
+            };
+        } else {
+            return;
+        }
+        animateSlot('header-left', targetData.leftImg, targetData.leftTitle, targetData.leftSub);
+        animateSlot('header-right', targetData.rightImg, targetData.rightTitle, targetData.rightSub);
+    }
+
+    // --- FUNCIONES ORIGINALES (RULETA, SETUP, ETC) ---
+    function handleTierReward() {
+        if (areAllAlive) openManualRecruit();
+        else showToast('Tienes campeones muertos. Usa los botones de REVIVIR.', 'error');
+    }
+    function openRoulette() {
+        document.getElementById('roulette-modal').style.display = 'flex';
+        document.getElementById('btn-spin').style.display = 'block';
+        document.getElementById('btn-add').style.display = 'none';
+        document.getElementById('btn-roll').style.display = 'none';
+        document.getElementById('roulette-track').innerHTML = '';
+        document.getElementById('roulette-track').style.transform = 'translateX(0)';
+    }
+    function spinRoulette() {
+        document.getElementById('btn-spin').style.display = 'none';
+        fetch('/nuzlocke/roulette-data').then(res => res.json()).then(data => {
+            if(!data.success) { showToast(data.message, 'error'); return; }
+            rouletteItems = data.items;
+            winnerIndex = data.winner_index;
+            winnerData = data.winner_data;
+            const track = document.getElementById('roulette-track');
+            track.innerHTML = '';
+            track.style.transition = 'none';
+            track.style.transform = 'translateX(340px)';
+            rouletteItems.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'roulette-card';
+                card.innerHTML = `<img src="${item.img}">`;
+                track.appendChild(card);
+            });
+            setTimeout(() => {
+                const stopPos = 340 - (winnerIndex * 140);
+                track.style.transition = 'transform 5s cubic-bezier(0.1, 0.7, 0.1, 1)';
+                track.style.transform = `translateX(${stopPos}px)`;
+                setTimeout(() => {
+                    track.children[winnerIndex].classList.add('winner-highlight');
+                    document.getElementById('btn-add').style.display = 'block';
+                    document.getElementById('btn-roll').style.display = 'block';
+                    showToast(`¡Ha salido ${winnerData.id}!`, 'success');
+                }, 5000);
+            }, 50);
+        });
+    }
+    function confirmRouletteAdd() {
+        if(!winnerData) return;
+        fetch('/nuzlocke/confirm-roulette', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ champion_id: winnerData.id })
+        }).then(res => res.json()).then(d => { if(d.success) window.location.reload(); });
+    }
+    function startGamble() {
+        showConfirm("¿Seguro que quieres arriesgar? Si sale NO, pierdes el premio.", function() {
+            document.getElementById('btn-add').style.display = 'none';
+            document.getElementById('btn-roll').style.display = 'none';
+            const track = document.getElementById('roulette-track');
+            track.style.transition = 'none';
+            track.style.transform = 'translateX(340px)';
+            track.innerHTML = '';
+            const result = Math.random() < 0.5 ? 'YES' : 'NO';
+            const gambleIndex = 40; 
+            for(let i=0; i<60; i++) {
+                const card = document.createElement('div');
+                card.className = 'roulette-card yes-no-card';
+                let val = (Math.random() < 0.5) ? 'YES' : 'NO';
+                if (i === gambleIndex) val = result;
+                if(val === 'YES') { card.classList.add('res-yes'); card.innerText = 'SI'; }
+                else { card.classList.add('res-no'); card.innerText = 'NO'; }
+                track.appendChild(card);
+            }
+            setTimeout(() => {
+                const stopPos = 340 - (gambleIndex * 140);
+                track.style.transition = 'transform 4s cubic-bezier(0.1, 0.7, 0.1, 1)';
+                track.style.transform = `translateX(${stopPos}px)`;
+                setTimeout(() => {
+                    track.children[gambleIndex].classList.add('winner-highlight');
+                    if (result === 'YES') {
+                        setTimeout(() => {
+                            showToast("¡SALVADO! Girando de nuevo...", 'success');
+                            document.getElementById('roulette-track').innerHTML = '';
+                            document.getElementById('btn-spin').style.display = 'block';
+                            spinRoulette();
+                        }, 1500);
+                    } else {
+                        setTimeout(() => {
+                            showToast("¡PERDISTE! El premio se ha ido.", 'error');
+                            fetch('/nuzlocke/lose-roulette', {method:'POST'}).then(() => window.location.reload());
+                        }, 1500);
+                    }
+                }, 4000);
+            }, 50);
+        });
+    }
+    function openManualRecruit() {
+        mode = "MANUAL_RECRUIT";
+        document.getElementById('champ-modal').style.display = 'flex';
+        document.getElementById('modal-title').innerText = "RECLUTAR (TIER UP)";
+        renderChampionGrid(globalChampionData);
+    }
+    function openChampSelector(slotNum) {
+        mode = "SETUP";
+        currentSlot = slotNum;
+        if (!document.getElementById('lane-select').value) { showToast("⚠️ Primero elige una línea.", 'warning'); return; }
+        selectedChamps.clear();
+        for(var i=1; i<=6; i++) {
+            if (i != slotNum) {
+                var val = document.getElementById('input-champ-'+i).value;
+                if(val) selectedChamps.add(val);
+            }
+        }
+        document.getElementById('champ-modal').style.display = 'flex';
+        document.getElementById('modal-title').innerText = "Slot " + slotNum;
+        renderChampionGrid(globalChampionData);
+    }
+    function renderChampionGrid(list) {
+        var grid = document.getElementById('champion-grid');
+        grid.innerHTML = ''; 
+        list.forEach(champ => {
+            if (mode === "SETUP" && selectedChamps.has(champ.id)) return;
+            var div = document.createElement('div');
+            div.className = 'grid-champ-container';
+            div.onclick = function() { selectChamp(champ.id); };
+            var img = document.createElement('img');
+            img.className = 'grid-champ-img';
+            img.src = "https://ddragon.leagueoflegends.com/cdn/" + ddragonVersion + "/img/champion/" + champ.image.full;
+            var txt = document.createElement('div');
+            txt.className = 'grid-champ-name';
+            txt.innerText = champ.name;
+            div.appendChild(img); div.appendChild(txt); grid.appendChild(div);
+        });
+    }
+    function filterChampions() {
+        var txt = document.getElementById('champ-search-input').value.toLowerCase();
+        renderChampionGrid(globalChampionData.filter(c => c.name.toLowerCase().includes(txt)));
+    }
+    function selectChamp(champId) {
+        if (mode === "MANUAL_RECRUIT") {
+            showConfirm("¿Quieres reclutar a " + champId + "?", function() {
+                fetch('/nuzlocke/recruit-manual', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ champion_id: champId })
+                }).then(res => res.json()).then(d => { if(d.success) window.location.reload(); else showToast(d.message, 'error'); });
+            });
+            return;
+        }
+        var input = document.getElementById('input-champ-' + currentSlot);
+        if(input.value) selectedChamps.delete(input.value);
+        input.value = champId; 
+        var slotImg = document.getElementById('img-slot-' + currentSlot); 
+        slotImg.src = "https://ddragon.leagueoflegends.com/cdn/" + ddragonVersion + "/img/champion/" + champId + ".png";
+        slotImg.style.display = 'block';
+        document.querySelector('#slot-' + currentSlot + ' .slot-placeholder').style.display = 'none';
+        closeModal();
+        checkCompletion();
+    }
+    function closeModal() { document.getElementById('champ-modal').style.display = 'none'; document.getElementById('roulette-modal').style.display = 'none'; }
+function checkCompletion() {
+    var count = 0;
+    
+    // 1. Contamos cuántos inputs tienen un campeón seleccionado
+    for(var i = 1; i <= 6; i++) {
+        var input = document.getElementById('input-champ-' + i);
+        if(input && input.value) {
+            count++;
+        }
+    }
+
+    var btn = document.getElementById('btn-start-nuzlol');
+    var missing = 6 - count;
+
+    if(btn) {
+        if (count === 6) {
+            // --- CASO: ESTÁ TODO LISTO ---
+            btn.disabled = false;
+            btn.style.opacity = "1";
+            btn.style.cursor = "pointer";
+            btn.innerText = "CONFIRMAR EQUIPO"; // Cambiamos el texto
+            btn.style.boxShadow = "0 0 15px #c8aa6e"; // Le damos brillo dorado
+        } else {
+            // --- CASO: FALTAN CAMPEONES ---
+            btn.disabled = true;
+            btn.style.opacity = "0.5";
+            btn.style.cursor = "not-allowed";
+            btn.innerText = "FALTAN " + missing + " CAMPEONES"; // Mostramos cuántos faltan
+            btn.style.boxShadow = "none";
+        }
+    }
+}
+    function updateChampionPool() {
+        for(var i=1; i<=6; i++) {
+            document.getElementById('input-champ-'+i).value = "";
+            document.getElementById('img-slot-'+i).style.display = 'none';
+            document.querySelector('#slot-' + i + ' .slot-placeholder').style.display = 'flex';
+        }
+        checkCompletion();
+    }
+    function saveNuzlol() {
+        var l = document.getElementById('lane-select').value;
+        var c = []; for(var i=1; i<=6; i++) c.push(document.getElementById('input-champ-'+i).value);
+        fetch('/nuzlocke/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({lane:l, champions:c})})
+        .then(res => res.json()).then(d => { if(d.success) window.location.reload(); });
+    }
+    function resetNuzlocke() { showConfirm("¿Estás seguro de REINICIAR el Nuzlocke? Perderás el progreso actual.", function() { fetch('/nuzlocke/reset', {method:'POST'}).then(() => window.location.reload()); }); }
+    function useRevive(id) {
+        showConfirm("¿Gastar el premio de Rango para REVIVIR a " + id + "?", function() {
+            fetch('/nuzlocke/revive', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({champion_id:id})}).then(res => res.json()).then(d => { if(d.success) window.location.reload(); });
+        });
+    }
+    var historyPage = 1;
+    function loadMoreHistory() {
+        var btn = document.getElementById('btn-load-more');
+        btn.innerText = "Cargando...";
+        fetch('/nuzlocke/history/' + historyPage).then(res => res.json()).then(data => {
+            if (data.html) {
+                document.getElementById('match-list-container').insertAdjacentHTML('beforeend', data.html);
+                historyPage++;
+                btn.innerText = "▼ VER MÁS ANTIGUAS";
+            }
+            if (!data.has_more) btn.style.display = 'none'; 
+        }).catch(err => { console.error(err); btn.innerText = "Error al cargar"; });
+    }
+</script>
+{% endblock %}

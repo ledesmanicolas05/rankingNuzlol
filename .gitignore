@@ -1,0 +1,18 @@
+# Archivos de Python compilados
+__pycache__/
+*.py[cod]
+
+# Entorno virtual
+venv/
+env/
+
+# Variables de entorno y claves (¡Muy importante!)
+.env
+
+# Base de datos local (SQLite)
+*.db
+app.db
+instance/
+
+# VS Code settings
+.vscode/

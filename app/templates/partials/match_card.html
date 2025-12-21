@@ -1,0 +1,33 @@
+<a href="{{ url_for('main.match_detail', match_id=match.matchId) }}" class="match-link">
+    <div class="match-card {% if match.win %}win-card{% else %}loss-card{% endif %}">
+        
+        <div class="match-info">
+            <span class="match-mode">{{ match.mode }}</span>
+            <span class="match-result">{{ match.result_text }}</span>
+            <span class="match-duration">{{ match.duration }}</span>
+        </div>
+    
+        <div class="match-champ">
+            <div class="champ-img-box">
+                <img src="{{ match.champion_img }}" alt="{{ match.champion_name }}">
+            </div>
+            <span class="champ-name">{{ match.champion_name }}</span>
+        </div>
+    
+        <div class="match-kda">
+            <span class="kda-text">{{ match.kda }}</span>
+            <span class="cs-text">{{ match.cs }} CS</span>
+        </div>
+    
+        <div class="match-items">
+            {% for item in match.inventory %}
+                <div class="item-box">
+                    {% if item > 0 %}
+                    <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/item/{{ item }}.png">
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    
+    </div>
+</a>

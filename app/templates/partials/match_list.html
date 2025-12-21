@@ -1,0 +1,9 @@
+<div class="match-history-list">
+    {% if matches %}
+        {% for match in matches %}
+            {% include 'partials/match_card.html' %}
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">Sin historial reciente.</div>
+    {% endif %}
+</div>

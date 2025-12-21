@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Detalle de Partida - LoL Ranking K{% endblock %}
+
+{% block content %}
+<div class="match-detail-container">
+    
+    <div class="match-header-banner">
+        <h1 class="match-mode-title">{{ match.gameMode }}</h1>
+        <span class="match-time-duration">{{ match.duration }}</span>
+    </div>
+
+    <div class="teams-wrapper">
+        
+        <div class="team-table-container blue-container">
+            <div class="team-result-bar {% if match.win %}victory{% else %}defeat{% endif %}">
+                EQUIPO AZUL {% if match.win %}(VICTORIA){% endif %}
+            </div>
+            
+            <table class="match-table">
+                <thead>
+                    <tr>
+                        <th class="col-champ">Campeón</th>
+                        <th class="col-spells">H/R</th>
+                        <th class="col-name">Invocador</th>
+                        <th class="col-kda">KDA</th>
+                        <th class="col-damage">Daño</th>
+                        <th class="col-cs">CS</th>
+                        <th class="col-gold">Oro</th>
+                        <th class="col-vision">Vis</th>
+                        <th class="col-items">Items</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in match.blue %}
+                    <tr>
+                        <td class="col-champ">
+                            <div class="champ-circle">
+                                <img src="{{ p.champ_img }}" alt="{{ p.champ }}">
+                                <div class="champ-level">{{ p.level }}</div>
+                            </div>
+                        </td>
+                        
+                        <td class="col-spells">
+                            <div class="spells-grid">
+                                <img src="{{ p.spell1_url }}" alt="Spell 1">
+                                <img src="{{ p.rune_url }}" alt="Runa">
+                                <img src="{{ p.spell2_url }}" alt="Spell 2">
+                            </div>
+                        </td>
+                        
+                        <td class="col-name">
+                            <a href="{{ url_for('main.summoner_profile', name=p.name, tag=p.tag) }}">
+                                {{ p.name }} <span class="tag">#{{ p.tag }}</span>
+                            </a>
+                        </td>
+                        
+                        <td class="col-kda">
+                            <div class="kda-box">
+                                <span class="kda-nums">{{ p.kda }}</span>
+                                <span class="kda-ratio">{{ p.kda_ratio }}:1</span>
+                            </div>
+                        </td>
+                        
+                        <td class="col-damage">
+                            <div class="dmg-bar-container">
+                                <span class="dmg-num">{{ p.damage }}</span>
+                                <div class="dmg-bar-fill"></div>
+                            </div>
+                        </td>
+                        
+                        <td class="col-cs">{{ p.cs }}</td>
+                        <td class="col-gold text-gold">{{ p.gold }}</td>
+                        <td class="col-vision">{{ p.vision }}</td>
+                        
+                        <td class="col-items">
+                            <div class="items-row">
+                                {% for item in p.inventory %}
+                                    <div class="item-square">
+                                        {% if item > 0 %}
+                                        <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/item/{{ item }}.png">
+                                        {% endif %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="team-table-container red-container">
+            <div class="team-result-bar {% if not match.win %}victory{% else %}defeat{% endif %}">
+                EQUIPO ROJO {% if not match.win %}(VICTORIA){% endif %}
+            </div>
+            
+            <table class="match-table">
+                <thead>
+                    <tr>
+                        <th class="col-champ">Campeón</th>
+                        <th class="col-spells">H/R</th>
+                        <th class="col-name">Invocador</th>
+                        <th class="col-kda">KDA</th>
+                        <th class="col-damage">Daño</th>
+                        <th class="col-cs">CS</th>
+                        <th class="col-gold">Oro</th>
+                        <th class="col-vision">Vis</th>
+                        <th class="col-items">Items</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in match.red %}
+                    <tr>
+                        <td class="col-champ">
+                            <div class="champ-circle">
+                                <img src="{{ p.champ_img }}" alt="{{ p.champ }}">
+                                <div class="champ-level">{{ p.level }}</div>
+                            </div>
+                        </td>
+                        <td class="col-spells">
+                            <div class="spells-grid">
+                                <img src="{{ p.spell1_url }}">
+                                <img src="{{ p.rune_url }}">
+                                <img src="{{ p.spell2_url }}">
+                            </div>
+                        </td>
+                        <td class="col-name">
+                            <a href="{{ url_for('main.summoner_profile', name=p.name, tag=p.tag) }}">
+                                {{ p.name }} <span class="tag">#{{ p.tag }}</span>
+                            </a>
+                        </td>
+                        <td class="col-kda">
+                            <div class="kda-box">
+                                <span class="kda-nums">{{ p.kda }}</span>
+                                <span class="kda-ratio">{{ p.kda_ratio }}:1</span>
+                            </div>
+                        </td>
+                        <td class="col-damage">
+                            <div class="dmg-bar-container">
+                                <span class="dmg-num">{{ p.damage }}</span>
+                                <div class="dmg-bar-fill red-fill"></div>
+                            </div>
+                        </td>
+                        <td class="col-cs">{{ p.cs }}</td>
+                        <td class="col-gold text-gold">{{ p.gold }}</td>
+                        <td class="col-vision">{{ p.vision }}</td>
+                        <td class="col-items">
+                            <div class="items-row">
+                                {% for item in p.inventory %}
+                                    <div class="item-square">
+                                        {% if item > 0 %}
+                                        <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/item/{{ item }}.png">
+                                        {% endif %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

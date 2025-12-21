@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-box">
+        <h2>Iniciar Sesión</h2>
+        <form action="" method="post">
+            {{ form.hidden_tag() }}
+            
+            <div class="form-group">
+                {{ form.riot_name.label(class="form-label") }}
+                {{ form.riot_name(class="form-input", placeholder="Ej: Faker") }}
+            </div>
+            
+            <div class="form-group">
+                {{ form.riot_tag.label(class="form-label") }}
+                {{ form.riot_tag(class="form-input", placeholder="Ej: T1") }}
+            </div>
+
+            <div class="form-group">
+                {{ form.password.label(class="form-label") }}
+                {{ form.password(class="form-input") }}
+            </div>
+
+            <div class="form-check">
+                {{ form.remember_me() }} {{ form.remember_me.label }}
+            </div>
+
+            <div class="form-actions">
+                {{ form.submit(class="btn-submit") }}
+            </div>
+        </form>
+        <div class="auth-footer">
+            ¿No tienes cuenta? <a href="{{ url_for('auth.register') }}">Regístrate aquí</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
