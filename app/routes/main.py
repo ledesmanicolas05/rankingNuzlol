@@ -473,24 +473,3 @@ def search_users():
     return jsonify(results) 
 
 from sqlalchemy import text # Asegúrate de tener esta importación arriba
-
-@main_bp.route('/fix-nuzlocke-ranks')
-def fix_nuzlocke_ranks():
-    service = get_service()
-    # Buscamos todas las corridas activas
-    runs_activas = NuzlockeRun.query.filter_by(is_active=True).all()
-    reporte = []
-
-    for run in runs_activas:
-        user = User.query.get(run.user_id)
-        # Forzamos la obtención de datos frescos de Riot
-        data = service.update_summoner_profile(user.riot_puuid)
-        
-        # Seteamos el rango del Nuzlocke al rango Flex actual
-        run.current_tier = data.get('flex_tier', 'UNRANKED')
-        run.current_rank = data.get('flex_rank', '')
-        run.current_lp = data.get('flex_lp', 0)
-        reporte.append(f"Actualizado {user.riot_name} a {run.current_tier} {run.current_rank}")
-
-    db.session.commit()
-    return f"<h1>Ranks Flex Sincronizados</h1><p>{'<br>'.join(reporte)}</p>"
