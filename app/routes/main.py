@@ -65,6 +65,10 @@ def summoner_profile(name, tag):
             player_data = service.memory[key]['data']
         except: pass
 
+    is_owner = False
+    if current_user.is_authenticated and user_db:
+        is_owner = (current_user.id == user_db.id)
+
     # --- INICIALIZAR VARIABLES (Para evitar errores 'undefined') ---
     nuzlocke_data = None
     nuzlocke_matches = [] 
@@ -229,7 +233,7 @@ def summoner_profile(name, tag):
                            nuzlocke_mvp=nuzlocke_mvp,
                            nuzlocke_lane_img=nuzlocke_lane_img,
                            # AQUÍ SE PASA LA VARIABLE QUE FALTABA
-                           solo_data=solo_data)
+                           solo_data=solo_data, is_owner=is_owner)
 
 # =========================================================
 # RUTAS DE ACCIÓN

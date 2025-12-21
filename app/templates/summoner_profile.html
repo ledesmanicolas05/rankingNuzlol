@@ -124,31 +124,36 @@
     <div id="tab-1" class="tab-pane active">
         {% if nuzlocke %}
             <div class="active-nuzlol-container" style="text-align: center; margin-top: 30px;">
-                
+
                 {% if is_game_over %}
                     <div class="game-over-panel">
                         <h1 class="title-defeat">NUZLOCKE FALLIDO</h1>
                         <p class="text-defeat-desc">Todos tus campeones han caído.</p>
-                        <button class="btn-restart" onclick="resetNuzlocke()">REINICIAR</button>
+                        {# Solo el dueño puede reiniciar el desafío #}
+                        {% if is_owner %}
+                            <button class="btn-restart" onclick="resetNuzlocke()">REINICIAR</button>
+                        {% endif %}
                     </div>
                 {% else %}
                     <div style="margin-bottom: 20px;">
                         <h2 style="color: #c8aa6e; letter-spacing: 2px;">DESAFÍO EN CURSO</h2>
-                        
-                        {% if nuzlocke.reward_division %}
-                            <div class="revive-banner" style="border-color: #4c9eff; color: #4c9eff; background: rgba(76, 158, 255, 0.1);" onclick="openRoulette()">
-                                🎲 ¡SUBISTE DE DIVISIÓN! TIRA LA RULETA (CLICK AQUÍ) 🎲
-                            </div>
-                        {% endif %}
 
-                        {% if nuzlocke.reward_tier %}
-                            <div class="revive-banner" onclick="handleTierReward()">
-                                {% if all_alive %}
-                                    ✨ ¡SUBISTE DE RANGO! ELIGE UN CAMPEÓN NUEVO (CLICK AQUÍ) ✨
-                                {% else %}
-                                    ✨ ¡SUBISTE DE RANGO! PUEDES REVIVIR UN CAMPEÓN (CLICK EN REVIVIR ABAJO) ✨
-                                {% endif %}
-                            </div>
+                        {% if is_owner %}
+                            {% if nuzlocke.reward_division %}
+                                <div class="revive-banner" style="border-color: #4c9eff; color: #4c9eff; background: rgba(76, 158, 255, 0.1);" onclick="openRoulette()">
+                                    🎲 ¡SUBISTE DE DIVISIÓN! TIRA LA RULETA (CLICK AQUÍ) 🎲
+                                </div>
+                            {% endif %}
+
+                            {% if nuzlocke.reward_tier %}
+                                <div class="revive-banner" onclick="handleTierReward()">
+                                    {% if all_alive %}
+                                        ✨ ¡SUBISTE DE RANGO! ELIGE UN CAMPEÓN NUEVO (CLICK AQUÍ) ✨
+                                    {% else %}
+                                        ✨ ¡SUBISTE DE RANGO! PUEDES REVIVIR UN CAMPEÓN (CLICK EN REVIVIR ABAJO) ✨
+                                    {% endif %}
+                                </div>
+                            {% endif %}
                         {% endif %}
 
                         <div class="lane-badge">
@@ -157,6 +162,8 @@
                         </div>
                     </div>
                 {% endif %}
+            
+            {# ... resto del código (champions grid, etc) ... #}
 
                 <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 20px;">
                     {% if nuzlocke %}
