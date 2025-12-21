@@ -119,15 +119,21 @@ class RiotService:
 
     def update_summoner_profile(self, puuid):
         default_icon = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/profileicon/29.png"
+        
+        # 1. Inicializamos con valores por defecto
         player_data = {
-            "tier": "UNRANKED", "rank": "", "lp": 0, "wins": 0, "losses": 0, "winrate": 0,
+            "tier": "UNRANKED", "rank": "", "lp": 0, 
+            "flex_tier": "UNRANKED", "flex_rank": "", "flex_lp": 0,
+            "wins": 0, "losses": 0, "winrate": 0,
             "top_champs": [], "matches": [],
             "icon": default_icon, "level": 1
         }
+        
+        # --- LÓGICA DE PARTIDAS (Se mantiene igual) ---
         matches_data = []
         positions = []
-        
         try:
+            # Aquí pides la última partida de SoloQ (420)
             ids_url = f"https://{Config.REGION_ACCOUNT}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?start=0&count=1&queue=420"
             match_ids = requests.get(ids_url, headers=self.headers).json()
             
@@ -139,8 +145,7 @@ class RiotService:
                     if p:
                         if p.get('teamPosition') and p.get('teamPosition') != 'Invalid':
                             positions.append(p['teamPosition'])
-                        minutes = info['gameDuration'] // 60
-                        seconds = info['gameDuration'] % 60
+                        
                         matches_data.append({
                             'matchId': m_id,
                             'champion_name': p['championName'],
@@ -149,47 +154,44 @@ class RiotService:
                             'result_text': "VICTORIA" if p['win'] else "DERROTA",
                             'kda': f"{p['kills']}/{p['deaths']}/{p['assists']}",
                             'cs': p['totalMinionsKilled'] + p['neutralMinionsKilled'],
-                            'duration': f"{minutes}m {seconds}s",
+                            'duration': f"{info['gameDuration'] // 60}m {info['gameDuration'] % 60}s",
                             'mode': "Ranked Solo",
                             'inventory': [p.get(f'item{i}', 0) for i in range(7)]
                         })
             player_data['matches'] = matches_data
-        except: pass
-
-        if positions:
-            most = Counter(positions).most_common(1)[0][0]
-            player_data['main_lane'] = Config.LANE_ICONS.get(most, Config.LANE_ICONS['FILL'])
-        else:
-            player_data['main_lane'] = Config.LANE_ICONS['FILL']
-
+        except: 
+            pass
+        
+        # --- LÓGICA DE LIGAS (Consolidada en una sola llamada) ---
         try:
+            # Hacemos UNA SOLA llamada para traer todas las ligas
             r = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/league/v4/entries/by-puuid/{puuid}", headers=self.headers)
             if r.status_code == 200:
-                rank = next((i for i in r.json() if i["queueType"] == "RANKED_SOLO_5x5"), None)
-                if rank:
+                entries = r.json()
+    
+                # Extraemos SoloQ
+                solo = next((i for i in entries if i["queueType"] == "RANKED_SOLO_5x5"), None)
+                if solo:
                     player_data.update({
-                        'tier': rank['tier'], 'rank': rank['rank'],
-                        'lp': rank['leaguePoints'], 'wins': rank['wins'], 'losses': rank['losses'],
-                        'winrate': round((rank['wins']/(rank['wins']+rank['losses']))*100, 1)
+                        'tier': solo['tier'], 
+                        'rank': solo['rank'], 
+                        'lp': solo['leaguePoints'],
+                        'wins': solo['wins'], 
+                        'losses': solo['losses'],
+                        'winrate': round((solo['wins']/(solo['wins']+solo['losses']))*100, 1)
                     })
-        except: pass
-
-        try:
-            r = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/top?count=3", headers=self.headers)
-            if r.status_code == 200:
-                for c in r.json():
-                    cid = str(c['championId'])
-                    if cid in self.champ_map:
-                        name = self.champ_map[cid]
-                        player_data['top_champs'].append({'name': name, 'img': f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{name}.png"})
-            
-            r_s = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/{puuid}", headers=self.headers)
-            if r_s.status_code == 200:
-                s_data = r_s.json()
-                player_data['icon'] = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/profileicon/{s_data['profileIconId']}.png"
-                player_data['level'] = s_data['summonerLevel']
-        except: pass
-
+    
+                # Extraemos Flex
+                flex = next((i for i in entries if i["queueType"] == "RANKED_FLEX_SR"), None)
+                if flex:
+                    player_data.update({
+                        'flex_tier': flex['tier'],
+                        'flex_rank': flex['rank'],
+                        'flex_lp': flex['leaguePoints']
+                    })
+        except: 
+            pass
+        
         return player_data
 
     def get_match_detail(self, match_id):
@@ -538,3 +540,20 @@ class RiotService:
 
             player['nuzlocke'] = nuz_stats
         return data
+
+def update_league_data(self, puuid):
+    """Nueva función para traer solo datos de liga actualizados"""
+    try:
+        r = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/league/v4/entries/by-puuid/{puuid}", headers=self.headers)
+        if r.status_code == 200:
+            datos = r.json()
+            # Buscamos en Flex primero
+            rank = next((i for i in datos if i["queueType"] == "RANKED_FLEX_SR"), None)
+            
+            if rank:
+                return {
+                    'tier': rank['tier'], 'rank': rank['rank'],
+                    'lp': rank['leaguePoints']
+                }
+    except: pass
+    return {}

@@ -138,9 +138,9 @@ def summoner_profile(name, tag):
             }
             
             # Subida de Rango/División
-            api_tier = player_data.get('tier', 'UNRANKED')
-            api_rank = player_data.get('rank', '')
-            api_lp = player_data.get('lp', 0)
+            api_tier = player_data.get('flex_tier', 'UNRANKED')
+            api_rank = player_data.get('flex_rank', '')
+            api_lp = player_data.get('flex_lp', 0)
 
             curr_t_val = get_tier_value(api_tier)
             curr_r_val = get_rank_value(api_rank)
@@ -341,12 +341,23 @@ def start_nuzlocke():
     try:
         data = request.get_json()
         lane = data.get('lane')
+        service = get_service()
+        user_mem = service._inicializar_o_recuperar(current_user)
         champion_ids = data.get('champions')
         if not lane or not champion_ids or len(champion_ids) != 6: return jsonify({'success': False}), 400
         service = get_service()
         user_mem = service._inicializar_o_recuperar(current_user)
-        new_run = NuzlockeRun(user_id=current_user.id, lane=lane, current_tier=user_mem['data'].get('tier', 'UNRANKED'), current_rank=user_mem['data'].get('rank', ''), current_lp=user_mem['data'].get('lp', 0), reward_division=False, reward_tier=False)
-        db.session.add(new_run); db.session.commit()
+        new_run = NuzlockeRun(
+                    user_id=current_user.id, 
+                    lane=lane, 
+                    current_tier=user_mem['data'].get('flex_tier', 'UNRANKED'), 
+                    current_rank=user_mem['data'].get('flex_rank', ''), 
+                    current_lp=user_mem['data'].get('flex_lp', 0), 
+                    reward_division=False, 
+                    reward_tier=False
+                )
+        db.session.add(new_run)
+        db.session.commit()
         for i, cid in enumerate(champion_ids):
             db.session.add(NuzlockeChampion(run_id=new_run.id, champion_id=cid, champion_name=cid, position_slot=i+1, is_alive=True, deaths_tolerated=0))
         db.session.commit()
