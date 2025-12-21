@@ -462,14 +462,3 @@ def search_users():
     return jsonify(results) 
 
 from sqlalchemy import text # Asegúrate de tener esta importación arriba
-
-@main_bp.route('/borrar-error-db')
-def borrar_error_db():
-    try:
-        # Este comando borra la restricción que está bloqueando a tus amigos
-        db.session.execute(text("ALTER TABLE nuzlocke_match DROP CONSTRAINT IF EXISTS nuzlocke_match_match_id_key;"))
-        db.session.commit()
-        return "<h1>¡Listo! Restricción eliminada. Ya pueden jugar todos.</h1>"
-    except Exception as e:
-        db.session.rollback()
-        return f"<h1>Error al borrar: {str(e)}</h1>"
