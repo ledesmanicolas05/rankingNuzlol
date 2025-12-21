@@ -117,82 +117,109 @@ class RiotService:
         except Exception as e: print(f"Error bajando partida {match_id}: {e}")
         return None
 
-    def update_summoner_profile(self, puuid):
-        default_icon = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/profileicon/29.png"
-        
-        # 1. Inicializamos con valores por defecto
-        player_data = {
-            "tier": "UNRANKED", "rank": "", "lp": 0, 
-            "flex_tier": "UNRANKED", "flex_rank": "", "flex_lp": 0,
-            "wins": 0, "losses": 0, "winrate": 0,
-            "top_champs": [], "matches": [],
-            "icon": default_icon, "level": 1
-        }
-        
-        # --- LÓGICA DE PARTIDAS (Se mantiene igual) ---
-        matches_data = []
-        positions = []
-        try:
-            # Aquí pides la última partida de SoloQ (420)
-            ids_url = f"https://{Config.REGION_ACCOUNT}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?start=0&count=1&queue=420"
-            match_ids = requests.get(ids_url, headers=self.headers).json()
-            
-            for m_id in match_ids:
-                data = self._get_match_raw(m_id)
-                if data:
-                    info = data['info']
-                    p = next((x for x in info['participants'] if x['puuid'] == puuid), None)
-                    if p:
-                        if p.get('teamPosition') and p.get('teamPosition') != 'Invalid':
-                            positions.append(p['teamPosition'])
-                        
-                        matches_data.append({
-                            'matchId': m_id,
-                            'champion_name': p['championName'],
-                            'champion_img': f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{p['championName']}.png",
-                            'win': p['win'],
-                            'result_text': "VICTORIA" if p['win'] else "DERROTA",
-                            'kda': f"{p['kills']}/{p['deaths']}/{p['assists']}",
-                            'cs': p['totalMinionsKilled'] + p['neutralMinionsKilled'],
-                            'duration': f"{info['gameDuration'] // 60}m {info['gameDuration'] % 60}s",
-                            'mode': "Ranked Solo",
-                            'inventory': [p.get(f'item{i}', 0) for i in range(7)]
-                        })
-            player_data['matches'] = matches_data
-        except: 
-            pass
-        
-        # --- LÓGICA DE LIGAS (Consolidada en una sola llamada) ---
-        try:
-            # Hacemos UNA SOLA llamada para traer todas las ligas
-            r = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/league/v4/entries/by-puuid/{puuid}", headers=self.headers)
-            if r.status_code == 200:
-                entries = r.json()
+def update_summoner_profile(self, puuid):
+    # Definimos el icono por defecto por si falla la llamada
+    default_icon = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/profileicon/29.png"
     
-                # Extraemos SoloQ
-                solo = next((i for i in entries if i["queueType"] == "RANKED_SOLO_5x5"), None)
-                if solo:
-                    player_data.update({
-                        'tier': solo['tier'], 
-                        'rank': solo['rank'], 
-                        'lp': solo['leaguePoints'],
-                        'wins': solo['wins'], 
-                        'losses': solo['losses'],
-                        'winrate': round((solo['wins']/(solo['wins']+solo['losses']))*100, 1)
-                    })
+    # 1. Inicializamos el objeto con todos los campos necesarios, incluyendo los de Flex
+    player_data = {
+        "tier": "UNRANKED", "rank": "", "lp": 0,             # Datos para SoloQ
+        "flex_tier": "UNRANKED", "flex_rank": "", "flex_lp": 0, # Datos para Nuzlol (Flex)
+        "wins": 0, "losses": 0, "winrate": 0,
+        "top_champs": [], "matches": [],
+        "icon": default_icon, "level": 1,
+        "main_lane": Config.LANE_ICONS['FILL']
+    }
     
-                # Extraemos Flex
-                flex = next((i for i in entries if i["queueType"] == "RANKED_FLEX_SR"), None)
-                if flex:
-                    player_data.update({
-                        'flex_tier': flex['tier'],
-                        'flex_rank': flex['rank'],
-                        'flex_lp': flex['leaguePoints']
-                    })
-        except: 
-            pass
+    # --- BLOQUE 1: HISTORIAL DE PARTIDAS ---
+    matches_data = []
+    positions = []
+    try:
+        # Buscamos la última partida para determinar la posición (Queue 420 = SoloQ)
+        ids_url = f"https://{Config.REGION_ACCOUNT}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?start=0&count=1&queue=420"
+        match_ids = requests.get(ids_url, headers=self.headers).json()
         
-        return player_data
+        for m_id in match_ids:
+            data = self._get_match_raw(m_id)
+            if data:
+                info = data['info']
+                p = next((x for x in info['participants'] if x['puuid'] == puuid), None)
+                if p:
+                    # Guardamos la posición para calcular la 'main_lane'
+                    if p.get('teamPosition') and p.get('teamPosition') != 'Invalid':
+                        positions.append(p['teamPosition'])
+                    
+                    matches_data.append({
+                        'matchId': m_id,
+                        'champion_name': p['championName'],
+                        'champion_img': f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{p['championName']}.png",
+                        'win': p['win'],
+                        'result_text': "VICTORIA" if p['win'] else "DERROTA",
+                        'kda': f"{p['kills']}/{p['deaths']}/{p['assists']}",
+                        'cs': p['totalMinionsKilled'] + p['neutralMinionsKilled'],
+                        'duration': f"{info['gameDuration'] // 60}m {info['gameDuration'] % 60}s",
+                        'mode': "Ranked Solo",
+                        'inventory': [p.get(f'item{i}', 0) for i in range(7)]
+                    })
+        player_data['matches'] = matches_data
+    except: pass
+
+    # Calculamos el icono de línea basado en las posiciones encontradas
+    if positions:
+        most = Counter(positions).most_common(1)[0][0]
+        player_data['main_lane'] = Config.LANE_ICONS.get(most, Config.LANE_ICONS['FILL'])
+
+    # --- BLOQUE 2: DATOS DE LIGA (SOLOQ Y FLEX) ---
+    try:
+        # Una sola petición para ambas colas
+        r = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/league/v4/entries/by-puuid/{puuid}", headers=self.headers)
+        if r.status_code == 200:
+            entries = r.json()
+
+            # Procesar SoloQ
+            solo = next((i for i in entries if i["queueType"] == "RANKED_SOLO_5x5"), None)
+            if solo:
+                player_data.update({
+                    'tier': solo['tier'], 'rank': solo['rank'], 'lp': solo['leaguePoints'],
+                    'wins': solo['wins'], 'losses': solo['losses'],
+                    'winrate': round((solo['wins']/(solo['wins']+solo['losses']))*100, 1)
+                })
+
+            # Procesar Flex (Para el Nuzlol)
+            flex = next((i for i in entries if i["queueType"] == "RANKED_FLEX_SR"), None)
+            if flex:
+                player_data.update({
+                    'flex_tier': flex['tier'],
+                    'flex_rank': flex['rank'],
+                    'flex_lp': flex['leaguePoints']
+                })
+    except: pass
+
+    # --- BLOQUE 3: MEJORES CAMPEONES (MAESTRÍA) ---
+    try:
+        r = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/top?count=3", headers=self.headers)
+        if r.status_code == 200:
+            for c in r.json():
+                cid = str(c['championId'])
+                if cid in self.champ_map:
+                    name = self.champ_map[cid]
+                    player_data['top_champs'].append({
+                        'name': name, 
+                        'img': f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{name}.png"
+                    })
+    except: pass
+
+    # --- BLOQUE 4: DATOS DE INVOCADOR (ICONO Y NIVEL) ---
+    try:
+        r_s = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/{puuid}", headers=self.headers)
+        if r_s.status_code == 200:
+            s_data = r_s.json()
+            # Usamos la versión de DDragon del servicio para la URL
+            player_data['icon'] = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/profileicon/{s_data['profileIconId']}.png"
+            player_data['level'] = s_data['summonerLevel']
+    except: pass
+
+    return player_data
 
     def get_match_detail(self, match_id):
         data = self._get_match_raw(match_id)
