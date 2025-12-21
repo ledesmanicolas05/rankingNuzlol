@@ -25,7 +25,7 @@ class Config:
     REGION_ACCOUNT = os.environ.get('REGION_ACCOUNT') or 'americas'
     REGION_V4 = os.environ.get('REGION_V4') or 'la2'
 
-    # Configuración de Iconos (Mantén lo que ya tenías aquí)
+    # Configuración de Iconos
     LANE_ICONS = {
         'TOP': 'https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-top.png',
         'JUNGLE': 'https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-jungle.png',
