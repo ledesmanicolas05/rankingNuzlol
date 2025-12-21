@@ -262,7 +262,7 @@ class RiotService:
         return self.memory[key]
 
     def _worker_inteligente(self):
-        print("📡 [RADAR] Iniciando escaneo DB...")
+        print("📡 [RADAR] Iniciando escaneo...")
         with self.app.app_context():
             try:
                 usuarios_db = User.query.all()
@@ -274,6 +274,9 @@ class RiotService:
                     hace_cuanto = time.time() - jugador["last_full_update"]
                     if (jugador["was_live"] and not is_live_now) or (hace_cuanto > 1800):
                         print(f"   ⚡ Radar actualizando a: {user.riot_name}")
+                        active_run = NuzlockeRun.query.filter_by(user_id=user.id, is_active=True).first()
+                        if active_run:
+                            self.sync_nuzlocke_matches(active_run, jugador["puuid"])
                         nuevos_datos = self.update_summoner_profile(jugador["puuid"])
                         jugador["data"].update(nuevos_datos)
                         jugador["last_full_update"] = time.time()
@@ -345,18 +348,37 @@ class RiotService:
                 for participant in info['participants']:
                     p_puuid = participant['puuid']
                     
-                    # 1. ¿Este participante es un usuario registrado en nuestra base de datos?
-                    # Buscamos al usuario por su PUUID
+                    # Intentamos buscar por PUUID
                     target_user = User.query.filter_by(riot_puuid=p_puuid).first()
                     
+                    # ¡NUEVO! Si no tiene PUUID, intentamos buscar por Nombre y Tag 
+                    # Esto salva a los amigos que no han inicializado su perfil
+                    if not target_user:
+                        p_name = participant.get('riotIdGameName')
+                        p_tag = participant.get('riotIdTagline')
+                        target_user = User.query.filter(
+                            User.riot_name.ilike(p_name), 
+                            User.riot_tag.ilike(p_tag)
+                        ).first()
+                        
+                        # Si lo encontramos, le guardamos el PUUID de una vez para la próxima
+                        if target_user and not target_user.riot_puuid:
+                            target_user.riot_puuid = p_puuid
+                            db.session.commit()
+                
                     if target_user:
-                        # 2. Si existe, ¿tiene un Nuzlocke activo?
                         target_run = NuzlockeRun.query.filter_by(user_id=target_user.id, is_active=True).first()
                         
                         if target_run:
-                            # 3. ¿Ya tiene esta partida registrada en este Nuzlocke?
+                            # 1. ¿Ya existe?
                             exists = NuzlockeMatch.query.filter_by(run_id=target_run.id, match_id=m_id).first()
                             if exists: continue
+                
+                            # 2. Margen de tiempo: Le restamos 5 minutos (300,000 ms) al inicio 
+                            # por si crearon el nuzlocke mientras cargaba la partida.
+                            start_time_with_buffer = (target_run.start_date.timestamp() * 1000) - 300000
+                            if info.get('gameCreation', 0) < start_time_with_buffer:
+                                continue
 
                             # 4. ¿La partida ocurrió después de que este usuario empezó su Nuzlocke?
                             if info.get('gameCreation', 0) < (target_run.start_date.timestamp() * 1000):
