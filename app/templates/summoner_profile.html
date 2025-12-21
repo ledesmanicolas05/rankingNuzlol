@@ -158,18 +158,27 @@
                     </div>
                 {% endif %}
 
-                <div class="{{ 'game-over-dimmed' if is_game_over }}" style="display: flex; justify-content: center; flex-wrap: wrap; gap: 20px; max-width: 800px; margin: 0 auto;">
-                    {% for champ in nuzlocke.champions %}
-                    <div style="display: flex; flex-direction: column; align-items: center; width: 90px;">
-                        <div class="champ-frame {{ 'status-alive' if champ.is_alive else 'status-dead' }}">
-                            <img src="https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/{{ champ.champion_id }}.png" 
-                                 class="{{ '' if champ.is_alive else 'img-dead' }}" 
-                                 onerror="this.src='/static/img/unknown.jpg'">
-                        </div>
-                        <p style="color: #f0e6d2; margin-top: 8px; font-weight: bold; font-size: 0.9em;">{{ champ.champion_id }}</p>
-                        </div>
-                    {% endfor %}
-                </div>
+                    <div class="{{ 'game-over-dimmed' if is_game_over }}" style="display: flex; justify-content: center; flex-wrap: wrap; gap: 20px; max-width: 800px; margin: 0 auto;">
+                        {% if nuzlocke %}
+                            {# Definimos el mapeo de línea para la URL #}
+                            {% set opgg_map = {'TOP': 'top', 'JUNGLE': 'jungle', 'MID': 'mid', 'MIDDLE': 'mid', 'BOTTOM': 'adc', 'SUPPORT': 'support'} %}
+                            {% set opgg_lane = opgg_map.get(nuzlocke.lane.upper(), 'jungle') %}
+                    
+                            {% for champ in nuzlocke.champions %}
+                            <div style="display: flex; flex-direction: column; align-items: center; width: 90px;">
+                                <div class="champ-frame {{ 'status-alive' if champ.is_alive else 'status-dead' }}">
+                                    <a href="https://www.op.gg/champions/{{ champ.champion_id|lower }}/build/{{ opgg_lane }}" target="_blank">
+                                        <img src="https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/{{ champ.champion_id }}.png" 
+                                             class="{{ '' if champ.is_alive else 'img-dead' }}" 
+                                             style="cursor: pointer;"
+                                             onerror="this.src='/static/img/unknown.jpg'">
+                                    </a>
+                                </div>
+                                <p style="color: #f0e6d2; margin-top: 8px; font-weight: bold; font-size: 0.9em;">{{ champ.champion_id }}</p>
+                            </div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
 
 
                     {% if nuzlocke.reward_tier and all_alive and not is_game_over %}
