@@ -156,7 +156,9 @@
                 if (nuz.team && nuz.team.length > 0) {
                     teamHtml = `<div class="team-grid">
                         ${nuz.team.map(c => `
-                            <img src="${c.img}" class="team-champ-img ${c.is_alive ? '' : 'dead'}" title="${c.name}">
+                            <a href="${c.opgg_url}" target="_blank" style="text-decoration: none;">
+                                <img src="${c.img}" class="team-champ-img ${c.is_alive ? '' : 'dead'}" title="Ver build de ${c.name} en OP.GG">
+                            </a>
                         `).join('')}
                     </div>`;
                 }

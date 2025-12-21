@@ -535,35 +535,63 @@ class RiotService:
 
     def get_ranking_data(self):
         data = self.get_data_actualizada()
+        
+        # 1. Definimos el mapeo una sola vez afuera del bucle para ahorrar recursos
+        OPGG_MAP = {
+            'TOP': 'top', 
+            'JUNGLE': 'jungle', 
+            'MID': 'mid', 
+            'MIDDLE': 'mid', 
+            'BOTTOM': 'adc', 
+            'SUPPORT': 'support'
+        }
+    
         for player in data:
             user_db = User.query.filter_by(riot_name=player['nombre_corto'], riot_tag=player['tag']).first()
-            nuz_stats = {'active': False, 'wins': 0, 'status': 'Inactivo', 'mvp_img': None, 'mvp_name': '---', 'lane_img': None, 'lane_name': 'jungle', 'team': []}
-
+            
+            # Estructura base por defecto
+            nuz_stats = {
+                'active': False, 
+                'wins': 0, 
+                'status': 'Inactivo', 
+                'mvp_img': None, 
+                'mvp_name': '---', 
+                'lane_img': None, 
+                'lane_name': 'jungle', 
+                'team': []
+            }
+    
             if user_db:
                 run = NuzlockeRun.query.filter_by(user_id=user_db.id).order_by(NuzlockeRun.id.desc()).first()
                 if run:
                     nuz_stats['active'] = True
                     nuz_stats['status'] = 'VIVO' if run.is_active else 'MUERTO'
                     nuz_stats['lane_img'] = Config.LANE_ICONS.get(run.lane, Config.LANE_ICONS['FILL'])
-
-                    # --- NUEVO: Mapeo para OP.GG ---
-                    opgg_map = {'TOP': 'top', 'JUNGLE': 'jungle', 'MID': 'mid', 'MIDDLE': 'mid', 'BOTTOM': 'adc', 'SUPPORT': 'support'}
-                    nuz_stats['lane_name'] = opgg_map.get(run.lane.upper(), 'jungle')
-                    # ------------------------------
-
+                    
+                    # 2. Asignamos el nombre de la línea para la URL
+                    current_lane = run.lane.upper() if run.lane else 'JUNGLE'
+                    nuz_stats['lane_name'] = OPGG_MAP.get(current_lane, 'jungle')
+    
                     for champ in run.champions.order_by(NuzlockeChampion.position_slot):
+                        # 3. NORMALIZACIÓN DEL NOMBRE (Importante para OP.GG)
+                        # Quitamos espacios y símbolos (Kai'Sa -> kaisa), y arreglamos a Wukong
+                        raw_name = champ.champion_id.lower().replace("'", "").replace(" ", "").replace(".", "")
+                        if raw_name == 'monkeyking': raw_name = 'wukong'
+    
                         img = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{champ.champion_id}.png"
+                        
                         nuz_stats['team'].append({
                             'name': champ.champion_id, 
                             'img': img, 
                             'is_alive': champ.is_alive,
-                            # Añadimos la URL ya construida aquí para facilitar el JS
-                            'opgg_url': f"https://www.op.gg/champions/{champ.champion_id.lower()}/build/{nuz_stats['lane_name']}"
+                            # Generamos la URL completa aquí
+                            'opgg_url': f"https://www.op.gg/champions/{raw_name}/build/{nuz_stats['lane_name']}"
                         })
-
+    
+                    # --- Lógica de Victorias y MVP (Se mantiene igual) ---
                     wins = NuzlockeMatch.query.filter_by(run_id=run.id, win=True).count()
                     nuz_stats['wins'] = wins
-
+    
                     from sqlalchemy import func
                     mvp_query = db.session.query(NuzlockeMatch.champion_name, func.count(NuzlockeMatch.id))\
                         .filter_by(run_id=run.id, win=True)\
@@ -571,15 +599,15 @@ class RiotService:
                         .order_by(func.count(NuzlockeMatch.id).desc()).first()
                     
                     if mvp_query:
-                        champ_name = mvp_query[0]
-                        nuz_stats['mvp_name'] = champ_name
-                        nuz_stats['mvp_img'] = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{champ_name}.png"
+                        nuz_stats['mvp_name'] = mvp_query[0]
+                        nuz_stats['mvp_img'] = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{mvp_query[0]}.png"
                     else:
                         nuz_stats['mvp_img'] = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/profileicon/29.png"
-
+    
             player['nuzlocke'] = nuz_stats
+            
         return data
-
+    
 def update_league_data(self, puuid):
     """Nueva función para traer solo datos de liga actualizados"""
     try:
