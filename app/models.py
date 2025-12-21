@@ -65,15 +65,23 @@ class NuzlockeChampion(db.Model):
     deaths_tolerated = db.Column(db.Integer, default=0)
 
 class NuzlockeMatch(db.Model):
+    __tablename__ = 'nuzlocke_match'
     id = db.Column(db.Integer, primary_key=True)
     run_id = db.Column(db.Integer, db.ForeignKey('nuzlocke_run.id'))
     
-    match_id = db.Column(db.String(50), unique=True)
+    # QUITAMOS unique=True AQUÍ
+    match_id = db.Column(db.String(50)) 
+    
     champion_name = db.Column(db.String(30))
     win = db.Column(db.Boolean)
     kda = db.Column(db.String(20))
     date = db.Column(db.BigInteger)
     match_data_json = db.Column(db.Text)
+
+    # AGREGAMOS ESTO: La combinación de run_id + match_id debe ser única
+    __table_args__ = (
+        db.UniqueConstraint('run_id', 'match_id', name='_run_match_uc'),
+    )
 
 class SoloMatch(db.Model):
     id = db.Column(db.Integer, primary_key=True)
