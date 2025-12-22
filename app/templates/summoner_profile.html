@@ -222,6 +222,7 @@
             </div>
 
         {% else %}
+        {% if is_owner %}
             <div id="nuzlol-setup-container" class="nuzlol-setup" style="text-align: center; margin-top: 20px;">
                 <h3 style="color: #f0e6d2;">Iniciar Desafío Nuzlol</h3>
                 <div class="lane-selector" style="margin: 20px 0;">
@@ -246,6 +247,7 @@
                 </div>
                 <button id="btn-start-nuzlol" class="btn-nuzlol" onclick="saveNuzlol()" disabled style="background: #c8aa6e; color: #0f1216; padding: 10px 20px; border: none; font-weight: bold; cursor: pointer; opacity: 0.5;">FALTAN 6 CAMPEONES</button>
             </div>
+        {% endif %}
         {% endif %}
     </div>
 
