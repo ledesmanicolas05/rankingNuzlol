@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Configuración - LoL Nuzlocke{% endblock %}
+
+{% block content %}
+<div class="settings-container" style="max-width: 800px; margin: 40px auto; padding: 20px;">
+    <h1 style="color: #c8aa6e; border-bottom: 2px solid #c8aa6e; padding-bottom: 10px; margin-bottom: 30px;">CONFIGURACIÓN</h1>
+
+    <div class="settings-section" style="background: #0f1216; border: 1px solid #333; padding: 25px; border-radius: 8px; margin-bottom: 30px;">
+        <h3 style="color: #f0e6d2; margin-top: 0;">Cambiar Contraseña</h3>
+        <form action="{{ url_for('main.change_password') }}" method="POST" style="display: flex; flex-direction: column; gap: 15px; max-width: 400px;">
+            <input type="password" name="new_password" placeholder="Nueva contraseña" required 
+                   style="background: #1e2328; border: 1px solid #c8aa6e; color: white; padding: 10px;">
+            <input type="password" name="confirm_password" placeholder="Confirmar contraseña" required 
+                   style="background: #1e2328; border: 1px solid #c8aa6e; color: white; padding: 10px;">
+            <button type="submit" class="btn-nuzlol" style="width: fit-content; padding: 10px 20px;">ACTUALIZAR CONTRASEÑA</button>
+        </form>
+    </div>
+
+    <div class="settings-section danger-zone" style="background: rgba(255, 76, 76, 0.05); border: 1px solid #ff4c4c; padding: 25px; border-radius: 8px;">
+        <h3 style="color: #ff4c4c; margin-top: 0;">Zona de Peligro</h3>
+        <p style="color: #888;">Estas acciones son permanentes y no se pueden deshacer.</p>
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+            <div>
+                <strong style="color: #f0e6d2;">Borrar Nuzlol Actual</strong>
+                <p style="color: #666; font-size: 0.9em; margin: 5px 0;">Se desactivará tu desafío actual y podrás empezar uno nuevo.</p>
+            </div>
+            {% if has_active_nuzlocke %}
+                <button onclick="confirmDeleteNuzlocke()" class="btn-restart" style="background: #ff4c4c; border-color: #ff4c4c;">BORRAR DESAFÍO</button>
+            {% else %}
+                <button disabled style="background: #333; color: #666; cursor: not-allowed; padding: 10px 20px; border: none;">SIN DESAFÍO ACTIVO</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+function confirmDeleteNuzlocke() {
+    showConfirm("¿Estás 100% seguro? Perderás todo el progreso de tu Nuzlol actual.", function() {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = "{{ url_for('main.delete_nuzlocke_action') }}";
+        document.body.appendChild(form);
+        form.submit();
+    });
+}
+</script>
+{% endblock %}

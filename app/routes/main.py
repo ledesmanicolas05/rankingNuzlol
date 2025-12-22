@@ -1,9 +1,11 @@
-from flask import Blueprint, render_template, jsonify, current_app, request, render_template_string, url_for
+from flask import Blueprint, render_template, jsonify, current_app, request, render_template_string, url_for, flash, redirect
 from flask_login import current_user, login_required 
+from werkzeug.security import generate_password_hash
 from app import db
 from app.models import User, NuzlockeRun, NuzlockeChampion, NuzlockeMatch, SoloMatch
 from collections import Counter
 from app.config import Config # <--- IMPORTANTE: ESTO FALTABA
+from sqlalchemy import text
 import random
 import json
 
@@ -474,6 +476,35 @@ def search_users():
             'url': url_for('main.summoner_profile', name=u.riot_name, tag=u.riot_tag)
         })
     
-    return jsonify(results) 
+    return jsonify(results)  # Asegúrate de tener esta importación arriba
 
-from sqlalchemy import text # Asegúrate de tener esta importación arriba
+@main_bp.route('/settings')
+@login_required
+def settings():
+    # Buscamos si el usuario tiene un nuzlocke activo
+    active_run = NuzlockeRun.query.filter_by(user_id=current_user.id, is_active=True).first()
+    return render_template('settings.html', has_active_nuzlocke=bool(active_run))
+
+@main_bp.route('/settings/change-password', methods=['POST'])
+@login_required
+def change_password():
+    from werkzeug.security import generate_password_hash
+    new_password = request.form.get('new_password')
+    confirm_password = request.form.get('confirm_password')
+
+    if not new_password or new_password != confirm_password:
+        # Aquí podrías usar flash() para avisar del error
+        return redirect(url_for('main.settings'))
+
+    current_user.password_hash = generate_password_hash(new_password)
+    db.session.commit()
+    return redirect(url_for('main.settings'))
+
+@main_bp.route('/settings/delete-nuzlocke', methods=['POST'])
+@login_required
+def delete_nuzlocke_action():
+    active_run = NuzlockeRun.query.filter_by(user_id=current_user.id, is_active=True).first()
+    if active_run:
+        active_run.is_active = False
+        db.session.commit()
+    return redirect(url_for('main.settings'))
