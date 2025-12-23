@@ -1,49 +1,310 @@
 {% extends "base.html" %}
 
-{% block title %}Configuración - LoL Nuzlocke{% endblock %}
+{% block title %}Ajustes - LoL Nuzlocke{% endblock %}
 
 {% block content %}
-<div class="settings-container" style="max-width: 800px; margin: 40px auto; padding: 20px;">
-    <h1 style="color: #c8aa6e; border-bottom: 2px solid #c8aa6e; padding-bottom: 10px; margin-bottom: 30px;">CONFIGURACIÓN</h1>
+<style>
+    :root {
+        --bg-dark: #0a0a0c;
+        --card-bg: #12151a;
+        --border-color: #2b2f35;
+        --gold-primary: #c89b3c;
+        --gold-hover: #f0e6d2;
+        --text-secondary: #a0a5b1;
+        --danger-red: #ff4c4c;
+    }
 
-    <div class="settings-section" style="background: #0f1216; border: 1px solid #333; padding: 25px; border-radius: 8px; margin-bottom: 30px;">
-        <h3 style="color: #f0e6d2; margin-top: 0;">Cambiar Contraseña</h3>
-        <form action="{{ url_for('main.change_password') }}" method="POST" style="display: flex; flex-direction: column; gap: 15px; max-width: 400px;">
-            <input type="password" name="new_password" placeholder="Nueva contraseña" required 
-                   style="background: #1e2328; border: 1px solid #c8aa6e; color: white; padding: 10px;">
-            <input type="password" name="confirm_password" placeholder="Confirmar contraseña" required 
-                   style="background: #1e2328; border: 1px solid #c8aa6e; color: white; padding: 10px;">
-            <button type="submit" class="btn-nuzlol" style="width: fit-content; padding: 10px 20px;">ACTUALIZAR CONTRASEÑA</button>
-        </form>
+    .settings-wrapper {
+        display: flex;
+        max-width: 1000px;
+        margin: 40px auto;
+        min-height: 600px;
+        font-family: 'Beaufort for LoL', sans-serif;
+    }
+
+    /* Sidebar Navigation */
+    .settings-sidebar {
+        width: 250px;
+        border-right: 1px solid var(--border-color);
+        padding-right: 20px;
+    }
+
+    .sidebar-item {
+        padding: 12px 16px;
+        color: var(--text-secondary);
+        cursor: pointer;
+        border-radius: 4px;
+        transition: all 0.2s;
+        margin-bottom: 5px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .sidebar-item.active {
+        background: rgba(200, 155, 60, 0.1);
+        color: var(--gold-primary);
+        font-weight: bold;
+    }
+
+    .sidebar-item:hover:not(.active) {
+        background: #1e2328;
+        color: white;
+    }
+
+    /* Main Content */
+    .settings-main {
+        flex: 1;
+        padding-left: 40px;
+    }
+
+    .settings-header {
+        margin-bottom: 30px;
+    }
+
+    .breadcrumb {
+        color: var(--text-secondary);
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .page-title {
+        color: var(--gold-primary);
+        font-size: 2rem;
+        margin-top: 5px;
+        text-transform: uppercase;
+    }
+
+    /* Settings Rows */
+    .settings-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 2px;
+        overflow: hidden;
+    }
+
+    .setting-row {
+        display: flex;
+        align-items: center;
+        padding: 24px;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .setting-row:last-child {
+        border-bottom: none;
+    }
+
+    .setting-icon {
+        width: 40px;
+        height: 40px;
+        background: #1e2328;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 20px;
+        color: var(--gold-primary);
+    }
+
+    .setting-info {
+        flex: 1;
+    }
+
+    .setting-label {
+        color: var(--gold-hover);
+        font-weight: bold;
+        display: block;
+        margin-bottom: 2px;
+    }
+
+    .setting-value {
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+    }
+
+    .btn-edit {
+        background: transparent;
+        border: 1px solid var(--gold-primary);
+        color: var(--gold-primary);
+        padding: 6px 16px;
+        cursor: pointer;
+        text-transform: uppercase;
+        font-size: 0.8rem;
+        transition: all 0.2s;
+    }
+
+    .btn-edit:hover {
+        background: var(--gold-primary);
+        color: black;
+    }
+
+    /* Danger Zone Section */
+    .danger-section {
+        margin-top: 40px;
+        border: 1px solid rgba(255, 76, 76, 0.3);
+        background: rgba(255, 76, 76, 0.03);
+    }
+
+    .btn-danger {
+        background: transparent;
+        border: 1px solid var(--danger-red);
+        color: var(--danger-red);
+        padding: 8px 16px;
+        cursor: pointer;
+        text-transform: uppercase;
+        font-weight: bold;
+    }
+
+    .btn-danger:hover {
+        background: var(--danger-red);
+        color: white;
+    }
+
+    .btn-danger:disabled {
+        border-color: #444;
+        color: #666;
+        cursor: not-allowed;
+    }
+
+    /* Modal Form Styling (Hidden by default) */
+    .password-form {
+        display: none;
+        padding: 20px;
+        background: #1e2328;
+        border-top: 1px solid var(--border-color);
+        gap: 10px;
+    }
+
+    .password-form.active {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .lol-input {
+        background: #0a0a0c;
+        border: 1px solid var(--border-color);
+        color: white;
+        padding: 10px;
+        margin-bottom: 10px;
+        outline: none;
+    }
+
+    .lol-input:focus {
+        border-color: var(--gold-primary);
+    }
+</style>
+
+<div class="settings-wrapper">
+    <!-- Sidebar -->
+    <div class="settings-sidebar">
+        <div class="sidebar-item active">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Seguridad
+        </div>
+        <div class="sidebar-item">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Perfil
+        </div>
+        <div class="sidebar-item">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            Notificaciones
+        </div>
     </div>
 
-    <div class="settings-section danger-zone" style="background: rgba(255, 76, 76, 0.05); border: 1px solid #ff4c4c; padding: 25px; border-radius: 8px;">
-        <h3 style="color: #ff4c4c; margin-top: 0;">Zona de Peligro</h3>
-        <p style="color: #888;">Estas acciones son permanentes y no se pueden deshacer.</p>
-        
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
-            <div>
-                <strong style="color: #f0e6d2;">Borrar Nuzlol Actual</strong>
-                <p style="color: #666; font-size: 0.9em; margin: 5px 0;">Se desactivará tu desafío actual y podrás empezar uno nuevo.</p>
+    <!-- Main Content -->
+    <div class="settings-main">
+        <div class="settings-header">
+            <span class="breadcrumb">Ajustes / Seguridad</span>
+            <h1 class="page-title">Configuración</h1>
+        </div>
+
+        <div class="settings-card">
+            <!-- Username Row -->
+            <div class="setting-row">
+                <div class="setting-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </div>
+                <div class="setting-info">
+                    <span class="setting-label">Nombre de Usuario</span>
+                    <span class="setting-value">Tu nombre de invocador</span>
+                </div>
+                <!-- El botón de editar en este caso es estético como en la imagen -->
+                <button class="btn-edit" onclick="toggleEdit('user')">Editar</button>
             </div>
-            {% if has_active_nuzlocke %}
-                <button onclick="confirmDeleteNuzlocke()" class="btn-restart" style="background: #ff4c4c; border-color: #ff4c4c;">BORRAR DESAFÍO</button>
-            {% else %}
-                <button disabled style="background: #333; color: #666; cursor: not-allowed; padding: 10px 20px; border: none;">SIN DESAFÍO ACTIVO</button>
-            {% endif %}
+
+            <!-- Password Row -->
+            <div class="setting-row-group">
+                <div class="setting-row">
+                    <div class="setting-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </div>
+                    <div class="setting-info">
+                        <span class="setting-label">Contraseña</span>
+                        <span class="setting-value">****************</span>
+                    </div>
+                    <button class="btn-edit" onclick="toggleEdit('password-form')">Cambiar</button>
+                </div>
+                
+                <!-- Password Form (Toggled via JS) -->
+                <form id="password-form" class="password-form" action="{{ url_for('main.change_password') }}" method="POST">
+                    <input type="password" name="new_password" placeholder="Nueva contraseña" required class="lol-input">
+                    <input type="password" name="confirm_password" placeholder="Confirmar nueva contraseña" required class="lol-input">
+                    <div style="display: flex; gap: 10px;">
+                        <button type="submit" class="btn-edit" style="background: var(--gold-primary); color: black;">Actualizar</button>
+                        <button type="button" class="btn-edit" onclick="toggleEdit('password-form')" style="border-color: #666; color: #666;">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Danger Zone -->
+        <div class="settings-card danger-section">
+            <div class="setting-row">
+                <div class="setting-icon" style="color: var(--danger-red);">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                </div>
+                <div class="setting-info">
+                    <span class="setting-label" style="color: var(--danger-red);">Zona de Peligro</span>
+                    <span class="setting-value">Borrar el progreso de tu Nuzlol actual. Esta acción no se puede deshacer.</span>
+                </div>
+                {% if has_active_nuzlocke %}
+                    <button onclick="confirmDeleteNuzlocke()" class="btn-danger">Borrar Desafío</button>
+                {% else %}
+                    <button disabled class="btn-danger">Sin Desafío Activo</button>
+                {% endif %}
+            </div>
         </div>
     </div>
 </div>
 
 <script>
+function toggleEdit(id) {
+    const form = document.getElementById(id);
+    if(form) {
+        form.classList.toggle('active');
+    }
+}
+
 function confirmDeleteNuzlocke() {
-    showConfirm("¿Estás 100% seguro? Perderás todo el progreso de tu Nuzlol actual.", function() {
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = "{{ url_for('main.delete_nuzlocke_action') }}";
-        document.body.appendChild(form);
-        form.submit();
-    });
+    // Usamos una confirmación personalizada si existe showConfirm, si no usamos confirm nativo
+    const confirmMsg = "¿Estás 100% seguro? Perderás todo el progreso de tu Nuzlol actual.";
+    
+    if (typeof showConfirm === 'function') {
+        showConfirm(confirmMsg, function() {
+            submitDelete();
+        });
+    } else if (confirm(confirmMsg)) {
+        submitDelete();
+    }
+}
+
+function submitDelete() {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = "{{ url_for('main.delete_nuzlocke_action') }}";
+    document.body.appendChild(form);
+    form.submit();
 }
 </script>
 {% endblock %}

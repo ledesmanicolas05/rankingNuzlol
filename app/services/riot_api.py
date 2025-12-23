@@ -50,7 +50,7 @@ class RiotService:
                 'Vladimir', 'Gangplank', 'Yasuo', 'Yone', 'Irelia', 'KSante',
                 'Gwen', 'Heimerdinger', 'Trundle', 'Maokai', 'Aurora'
             ],
-            'MID': [
+            'MIDDLE': [
                 'Malphite', 'Swain', 'Naafiri', 'Velkoz', 'Talon', 
                 'Quinn', 'Sion', 'Vex', 'Kayle', 'Kassadin', 
                 'Anivia', 'Diana', 'Ahri', 'Pantheon', 'Galio', 
