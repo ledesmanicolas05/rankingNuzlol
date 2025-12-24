@@ -10,7 +10,7 @@
         </div>
         <div class="confirm-content">
             <p id="confirm-message" style="color: #f0e6d2; font-size: 1.1em; padding: 20px 0; text-align: center;">¿Estás seguro?</p>
-            <div class="confirm-btns" style="margin-left: 60px; margin-bottom: 10px;">
+            <div class="confirm-btns" style="display: flex; justify-content: center; gap: 15px; padding-bottom: 20px;">
                 <button id="btn-confirm-yes" class="btn-lol-confirm">ACEPTAR</button>
                 <button id="btn-confirm-no" class="btn-lol-cancel" onclick="closeConfirm()">CANCELAR</button>
             </div>
@@ -20,70 +20,101 @@
 
 <div class="settings-wrapper fade-in">
     <div class="settings-sidebar">
-        <div class="sidebar-item active">SEGURIDAD</div>
-        <div class="sidebar-item">CUENTA</div>
+        <div class="sidebar-item active" onclick="showSection('seguridad')">SEGURIDAD</div>
+        <div class="sidebar-item" onclick="showSection('cuenta')">CUENTA</div>
     </div>
 
     <div class="settings-main">
         <div class="settings-header">
-            <span class="breadcrumb-lol">AJUSTES / SEGURIDAD</span>
-            <h1 class="page-title-lol">Configuración</h1>
+            <span class="breadcrumb-lol">AJUSTES / CONFIGURACIÓN</span>
+            <h1 class="page-title-lol" style="font-size: 2.5rem; margin: 0;">Ajustes</h1>
         </div>
 
         <div class="section-block block-appear" style="--order: 1">
-            <div class="block-header" style="margin-left: 40px; margin-top: 30px;">
-
+            <div class="block-header" style="padding: 30px 40px 10px;">
                 <h2 class="block-title">Seguridad de la Cuenta</h2>
                 <p class="block-subtitle">Gestiona tu contraseña y protección de acceso.</p>
             </div>
 
             <div class="setting-row">
                 <div class="input-group">
-                    <span class="label-tag">Contraseña Actual</span>
+                    <span class="label-tag">Contraseña</span>
                     <span class="current-value">••••••••••••</span>
                 </div>
                 <button class="btn-hextech" onclick="toggleEdit('password-form')">CAMBIAR</button>
             </div>
 
-            <form id="password-form" class="password-form-collapsible">
+            <form id="password-form" class="password-form-collapsible" action="{{ url_for('main.change_password') }}" method="POST">
                 <div class="form-inner">
                     <div class="password-grid">
                         <div class="input-container-lol">
                             <label class="label-tag">NUEVA CONTRASEÑA</label>
-                            <input type="password" placeholder="Mínimo 8 caracteres" class="lol-input">
+                            <input type="password" name="new_password" required placeholder="Mínimo 8 caracteres" class="lol-input">
                         </div>
                         <div class="input-container-lol">
                             <label class="label-tag">CONFIRMAR CONTRASEÑA</label>
-                            <input type="password" placeholder="Repite la contraseña" class="lol-input">
+                            <input type="password" name="confirm_password" required placeholder="Repite la contraseña" class="lol-input">
                         </div>
                     </div>
-                    <div class="form-actions-row">
-                        <button type="submit" class="btn-lol-confirm">GUARDAR</button>
+                    <div class="form-actions-row" style="margin-top: 20px;">
+                        <button type="submit" class="btn-lol-confirm">GUARDAR CAMBIOS</button>
                         <button type="button" class="btn-lol-cancel" onclick="toggleEdit('password-form')">CANCELAR</button>
                     </div>
                 </div>
             </form>
         </div>
 
-        <div class="section-block danger-zone-glow block-appear" style="--order: 2">
-            <div class="setting-row no-border">
-                <div class="input-group">
-                    <span class="label-tag danger-text">ZONA DE ALTO RIESGO</span>
-                    <h2 class="block-title danger-text" style="margin: 5px 0;">REINICIAR TODO EL PROGRESO</h2>
-                    <p class="block-subtitle">Esta acción eliminará tus campeones muertos, vivos y todo el historial actual.</p>
+        {% if active_run %}
+            <div class="section-block block-appear" style="--order: 2">
+                <div class="block-header" style="padding: 30px 40px 10px;">
+                    <h2 class="block-title">Estado del Radar</h2>
+                    <p class="block-subtitle">Pausa el registro de partidas si quieres jugar Flex sin afectar tu Nuzlocke.</p>
                 </div>
-                <button class="btn-danger-lol" onclick="confirmDeleteNuzlocke()">BORRAR NUZLOCKE</button>
+                <div class="setting-row no-border">
+                    <div class="input-group">
+                        <span class="label-tag">SINCRONIZACIÓN</span>
+                        <span class="current-value">
+                            {{ '⏸️ PAUSADO (Ignorando partidas)' if active_run.is_paused else '▶️ REGISTRANDO (Radar activo)' }}
+                        </span>
+                    </div>
+                    <form action="{{ url_for('main.toggle_pause') }}" method="POST">
+                        <button type="submit" class="btn-hextech" style="min-width: 180px;">
+                            {{ 'REANUDAR RADAR' if active_run.is_paused else 'PAUSAR NUZLOL' }}
+                        </button>
+                    </form>
+                </div>
             </div>
-            <div class="danger-bar"></div>
-        </div>
+
+            <div class="section-block danger-zone-glow block-appear" style="--order: 3">
+                <div class="setting-row no-border">
+                    <div class="input-group">
+                        <span class="label-tag danger-text">ZONA DE ALTO RIESGO</span>
+                        <h2 class="block-title danger-text" style="margin: 5px 0;">REINICIAR TODO EL PROGRESO</h2>
+                        <p class="block-subtitle">Esta acción eliminará tus campeones y todo el historial actual de este Nuzlocke.</p>
+                    </div>
+                    <button class="btn-danger-lol" onclick="confirmDeleteNuzlocke()">BORRAR NUZLOCKE</button>
+                </div>
+                <div class="danger-bar"></div>
+            </div>
+        {% else %}
+            <div class="section-block block-appear" style="--order: 2; opacity: 0.6;">
+                <div class="setting-row no-border" style="justify-content: center; padding: 50px;">
+                    <p class="block-subtitle">No tienes un desafío Nuzlocke activo en este momento.</p>
+                </div>
+            </div>
+        {% endif %}
     </div>
 </div>
 
 <script>
+    // Control de despliegue del formulario de contraseña
     function toggleEdit(id) {
         const form = document.getElementById(id);
         form.classList.toggle('active');
     }
+
+    // Lógica del Modal Personalizado
+    let onConfirmCallback = null;
 
     function showConfirm(msg, callback) {
         document.getElementById('confirm-message').innerText = msg;
@@ -101,14 +132,21 @@
         closeConfirm();
     };
 
+    // Confirmación específica para borrar progreso
     function confirmDeleteNuzlocke() {
-        showConfirm("¿Estás seguro? Esta acción es irreversible y perderás todo tu progreso actual.", function() {
+        showConfirm("¿ESTÁS SEGURO? Esta acción es irreversible y perderás todo tu progreso actual.", function() {
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = "{{ url_for('main.delete_nuzlocke_action') }}";
             document.body.appendChild(form);
             form.submit();
         });
+    }
+
+    // Placeholder para navegación de secciones si decides separar contenido
+    function showSection(name) {
+        console.log("Navegando a:", name);
+        // Aquí podrías ocultar/mostrar bloques específicos si la página crece
     }
 </script>
 {% endblock %}

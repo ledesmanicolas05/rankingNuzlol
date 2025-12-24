@@ -68,6 +68,7 @@ class NuzlockeChampion(db.Model):
 class NuzlockeMatch(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     run_id = db.Column(db.Integer, db.ForeignKey('nuzlocke_run.id'))
+    is_ignored = db.Column(db.Boolean, default=False)
     
     match_id = db.Column(db.String(50), unique=True)
     champion_name = db.Column(db.String(30))

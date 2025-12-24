@@ -383,6 +383,7 @@ class RiotService:
                     # ¡NUEVO! Si no tiene PUUID, intentamos buscar por Nombre y Tag 
                     # Esto salva a los amigos que no han inicializado su perfil
                     if not target_user:
+                        target_run = NuzlockeRun.query.filter_by(user_id=target_user.id, is_active=True).first()
                         p_name = participant.get('riotIdGameName')
                         p_tag = participant.get('riotIdTagline')
                         target_user = User.query.filter(
@@ -424,6 +425,8 @@ class RiotService:
                             target_champs_norm = ['monkeyking' if c == 'wukong' else c for c in target_champs]
 
                             if p_champ_norm in target_champs_norm:
+
+                                should_ignore = target_run.is_paused
                                 # 6. ¡GUARDAMOS LA PARTIDA PARA ESTE USUARIO!
                                 new_match = NuzlockeMatch(
                                     run_id=target_run.id,
@@ -432,6 +435,7 @@ class RiotService:
                                     win=participant['win'],
                                     kda=f"{participant['kills']}/{participant['deaths']}/{participant['assists']}",
                                     date=info['gameCreation'],
+                                    is_ignored=should_ignore,
                                     match_data_json=json.dumps({
                                         'cs': participant['totalMinionsKilled'] + participant['neutralMinionsKilled'],
                                         'duration': f"{info['gameDuration']//60}m {info['gameDuration']%60}s",

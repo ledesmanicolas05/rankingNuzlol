@@ -170,7 +170,7 @@ def summoner_profile(name, tag):
 
             # Historial Nuzlocke
             service.sync_nuzlocke_matches(active_run, puuid)
-            all_db_matches = active_run.matches.all() 
+            all_db_matches = active_run.matches.filter_by(is_ignored=False).all()
             
             dead_names = set()
             win_counts = {}
@@ -478,13 +478,6 @@ def search_users():
     
     return jsonify(results)  # Asegúrate de tener esta importación arriba
 
-@main_bp.route('/settings')
-@login_required
-def settings():
-    # Buscamos si el usuario tiene un nuzlocke activo
-    active_run = NuzlockeRun.query.filter_by(user_id=current_user.id, is_active=True).first()
-    return render_template('settings.html', has_active_nuzlocke=bool(active_run))
-
 @main_bp.route('/settings/change-password', methods=['POST'])
 @login_required
 def change_password():
@@ -509,13 +502,19 @@ def delete_nuzlocke_action():
         db.session.commit()
     return redirect(url_for('main.settings'))
 
-@main_bp.route('/fix-db')
-def fix_database():
-    try:
-        # Ejecutamos el comando SQL puro para añadir la columna
-        db.session.execute(text("ALTER TABLE nuzlocke_run ADD COLUMN is_paused BOOLEAN DEFAULT 0;"))
+@main_bp.route('/nuzlocke/toggle-pause', methods=['POST'])
+@login_required
+def toggle_pause():
+    active_run = NuzlockeRun.query.filter_by(user_id=current_user.id, is_active=True).first()
+    if active_run:
+        active_run.is_paused = not active_run.is_paused
         db.session.commit()
-        return "<h1>✅ Columna 'is_paused' añadida con éxito.</h1><p>Ya puedes borrar esta ruta y volver a la app.</p>"
-    except Exception as e:
-        db.session.rollback()
-        return f"<h1>⚠️ Error</h1><p>{str(e)}</p>"
+        flash("Estado de pausa actualizado.")
+    return redirect(url_for('main.settings'))
+
+@main_bp.route('/settings')
+@login_required
+def settings():
+    # Buscamos el nuzlocke activo para pasarle el objeto completo al HTML
+    active_run = NuzlockeRun.query.filter_by(user_id=current_user.id, is_active=True).first()
+    return render_template('settings.html', active_run=active_run)
