@@ -593,7 +593,7 @@ class RiotService:
                         })
     
                     # --- Lógica de Victorias y MVP (Se mantiene igual) ---
-                    wins = NuzlockeMatch.query.filter_by(run_id=run.id, win=True).count()
+                    wins = NuzlockeMatch.query.filter_by(run_id=run.id, win=True, is_ignored=False).count()
                     nuz_stats['wins'] = wins
     
                     from sqlalchemy import func
