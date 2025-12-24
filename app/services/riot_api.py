@@ -376,29 +376,32 @@ class RiotService:
                 # --- EL CAMBIO ESTÁ AQUÍ: BARRIDO DE LOS 10 PARTICIPANTES ---
                 for participant in info['participants']:
                     p_puuid = participant['puuid']
-                    
-                    # Intentamos buscar por PUUID
+
+                    # 1. Intentamos buscar por PUUID
                     target_user = User.query.filter_by(riot_puuid=p_puuid).first()
-                    
-                    # ¡NUEVO! Si no tiene PUUID, intentamos buscar por Nombre y Tag 
-                    # Esto salva a los amigos que no han inicializado su perfil
+
+                    # 2. Si NO lo encontramos por PUUID, lo buscamos por Nombre y Tag
                     if not target_user:
-                        target_run = NuzlockeRun.query.filter_by(user_id=target_user.id, is_active=True).first()
                         p_name = participant.get('riotIdGameName')
                         p_tag = participant.get('riotIdTagline')
-                        target_user = User.query.filter(
-                            User.riot_name.ilike(p_name), 
-                            User.riot_tag.ilike(p_tag)
-                        ).first()
-                        
-                        # Si lo encontramos, le guardamos el PUUID de una vez para la próxima
-                        if target_user and not target_user.riot_puuid:
-                            target_user.riot_puuid = p_puuid
-                            db.session.commit()
-                
+
+                        if p_name and p_tag:
+                            target_user = User.query.filter(
+                                User.riot_name.ilike(p_name), 
+                                User.riot_tag.ilike(p_tag)
+                            ).first()
+
+                            # Si ahora sí lo encontramos, le guardamos el PUUID para la próxima
+                            if target_user:
+                                target_user.riot_puuid = p_puuid
+                                db.session.commit()
+
+                    # 3. Una vez que ya agotamos las búsquedas de usuario, vemos si tiene una Run
                     if target_user:
+                        # IMPORTANTE: Revisa si tu modelo es NuzlockeRun o NuzlockerRun 
+                        # (en tus fotos anteriores aparecía con "r")
                         target_run = NuzlockeRun.query.filter_by(user_id=target_user.id, is_active=True).first()
-                        
+
                         if target_run:
                             # 1. ¿Ya existe?
                             exists = NuzlockeMatch.query.filter_by(run_id=target_run.id, match_id=m_id).first()
