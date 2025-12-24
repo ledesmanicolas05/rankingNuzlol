@@ -39,6 +39,7 @@ class NuzlockeRun(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'))
     lane = db.Column(db.String(20))
     is_active = db.Column(db.Boolean, default=True)
+    is_paused = db.Column(db.Boolean, default=False)
     
     start_date = db.Column(db.DateTime, default=datetime.utcnow)
     last_update = db.Column(db.DateTime, default=datetime.utcnow) 

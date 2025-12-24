@@ -508,3 +508,14 @@ def delete_nuzlocke_action():
         active_run.is_active = False
         db.session.commit()
     return redirect(url_for('main.settings'))
+
+@main_bp.route('/db-update')
+def update_db():
+    try:
+        # Comando SQL para añadir la columna sin afectar el resto
+        db.session.execute(text("ALTER TABLE nuzlocke_run ADD COLUMN is_paused BOOLEAN DEFAULT FALSE;"))
+        db.session.commit()
+        return "Columna añadida con éxito."
+    except Exception as e:
+        db.session.rollback()
+        return f"Error o la columna ya existe: {e}"
