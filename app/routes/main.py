@@ -509,13 +509,13 @@ def delete_nuzlocke_action():
         db.session.commit()
     return redirect(url_for('main.settings'))
 
-@main_bp.route('/db-update')
-def update_db():
+@main_bp.route('/fix-db')
+def fix_database():
     try:
-        # Comando SQL para añadir la columna sin afectar el resto
-        db.session.execute(text("ALTER TABLE nuzlocke_run ADD COLUMN is_paused BOOLEAN DEFAULT FALSE;"))
+        # Ejecutamos el comando SQL puro para añadir la columna
+        db.session.execute(text("ALTER TABLE nuzlocke_run ADD COLUMN is_paused BOOLEAN DEFAULT 0;"))
         db.session.commit()
-        return "Columna añadida con éxito."
+        return "<h1>✅ Columna 'is_paused' añadida con éxito.</h1><p>Ya puedes borrar esta ruta y volver a la app.</p>"
     except Exception as e:
         db.session.rollback()
-        return f"Error o la columna ya existe: {e}"
+        return f"<h1>⚠️ Error</h1><p>{str(e)}</p>"
