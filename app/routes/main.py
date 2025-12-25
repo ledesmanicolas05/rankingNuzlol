@@ -226,7 +226,6 @@ def summoner_profile(name, tag):
             if len(champs) > 0 and dead_count == len(champs): is_game_over = True
 
     return render_template('summoner_profile.html', 
-                           player=user_db,
                            player=player_data, 
                            matches=player_data.get('matches', []),
                            nuzlocke=nuzlocke_data,
