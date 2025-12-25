@@ -66,7 +66,8 @@
 <input type="hidden" id="data-solo-role-sub" value="{{ solo_data.main_role_name }}">
 
 
-<div class="profile-hero">
+{% set bg_file = player.profile_bg if player.profile_bg else 'default.jpg' %}
+<div class="profile-hero" style="background-image: url('/static/img/bgs/{{ bg_file }}');">
     
     <div class="hero-side">
         {% if nuzlocke or solo_data %}
