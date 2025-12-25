@@ -91,15 +91,15 @@
                     <h3 class="label-tag" style="margin-left: 40px;">FONDO DE PERFIL</h3>
                     <div class="cosmetic-grid">
                         <div class="cosmetic-item bg-opt active" onclick="selectItem('bg', 'default.ppg', this)">
-                            <img src="/static/img/bgs/default_thumb.png" alt="Default">
+                            <img src="/static/img/bgs/default.png" alt="Default">
                             <span>Clásico</span>
                         </div>
                         <div class="cosmetic-item bg-opt" onclick="selectItem('bg', 'kaisa.jpg', this)">
-                            <img src="/static/img/bgs/kaisa_thumb.jpg" alt="Kaisa">
+                            <img src="/static/img/bgs/kaisa.jpg" alt="Kaisa">
                             <span>Kai'Sa</span>
                         </div>
                         <div class="cosmetic-item bg-opt" onclick="selectItem('bg', 'viego.jpg', this)">
-                            <img src="/static/img/bgs/viego_thumb.jpg" alt="Viego">
+                            <img src="/static/img/bgs/viego.jpg" alt="Viego">
                             <span>Rey Arruinado</span>
                         </div>
                     </div>
@@ -146,10 +146,11 @@
 <script>
     // Configuración inicial de selección
     let selectedSettings = {
-        bg: 'default.jpg',
-        border: 'gold.png'
+        // Asegúrate de que estos coincidan exactamente con los archivos de tu carpeta bgs
+        bg: '{{ player.profile_bg if player.profile_bg else "default.png" }}', 
+        border: '{{ player.profile_border if player.profile_border else "none" }}'
     };
-
+    
     function showSection(name) {
         // Actualizar Sidebar
         document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
