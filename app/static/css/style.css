@@ -2507,7 +2507,7 @@ h1, h2, h3, h4, .page-title-lol, .block-title, .sidebar-item, .nuz-title {
     position: relative;
     border-bottom: 2px solid #c8aa6e;
     transition: background 0.5s ease;
-    background-image: url('/static/img/bgs/{{ player.profile_bg or 'default.png' }}');
+    background-image: url('/static/img/bgs/{{ player.profile_bg or "default.png" }}');
 }
 
 /* Capa oscura para que el texto siempre sea legible sobre cualquier fondo */
