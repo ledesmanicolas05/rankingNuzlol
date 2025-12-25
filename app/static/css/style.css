@@ -251,12 +251,13 @@ header h1 {
 
 /* --- SECCIÓN HERO (3 COLUMNAS) --- */
 .profile-hero {
-    min-height: 280px; /* Ajusta este valor a tu gusto */
     display: flex;
-    align-items: center;
     justify-content: center;
-    background-size: cover;
-    background-position: center;
+    align-items: center;
+    width: 100%;
+    gap: 80px; /* Separación entre las 3 columnas */
+    margin-bottom: 60px;
+    position: relative;
 }
 
 /* Columnas Laterales (Campeón y Rol) */
