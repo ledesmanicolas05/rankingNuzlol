@@ -66,7 +66,9 @@
 <input type="hidden" id="data-solo-role-sub" value="{{ solo_data.main_role_name }}">
 
 
-<div class="profile-hero">
+<div class="profile-hero" 
+     style="background-image: url('/static/img/bgs/{{ player.profile_bg or default.png }}');">
+    
     <div class="hero-side">
         {% if nuzlocke or solo_data %}
             <div class="hero-img-wrapper" style="width: 80px; height: 80px; overflow: hidden;">
@@ -83,6 +85,10 @@
 
     <div class="hero-center">
         <div class="main-profile-wrapper">
+            {% if player.profile_border and player.profile_border != 'none' %}
+                <img src="/static/img/borders/{{ player.profile_border }}" class="summoner-border-overlay">
+            {% endif %}
+            
             <img src="{{ player.icon }}" alt="Icono" class="profile-icon-large">
         </div>
         <h1 class="profile-name">

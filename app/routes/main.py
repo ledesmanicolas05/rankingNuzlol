@@ -518,3 +518,17 @@ def settings():
     # Buscamos el nuzlocke activo para pasarle el objeto completo al HTML
     active_run = NuzlockeRun.query.filter_by(user_id=current_user.id, is_active=True).first()
     return render_template('settings.html', active_run=active_run)
+
+@main_bp.route('/api/user/update-cosmetics', methods=['POST'])
+@login_required # Asegúrate de que el usuario esté logueado
+def update_cosmetics():
+    data = request.get_json()
+    user = User.query.get(current_user.id)
+    
+    if user:
+        user.profile_bg = data.get('bg', 'default.png')
+        user.profile_border = data.get('border', 'none')
+        db.session.commit()
+        return jsonify({'success': True})
+    
+    return jsonify({'success': False}), 404

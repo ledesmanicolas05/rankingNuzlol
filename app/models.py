@@ -25,6 +25,9 @@ class User(UserMixin, db.Model):
     nuzlockes = db.relationship('NuzlockeRun', backref='player', lazy='dynamic')
     solo_matches = db.relationship('SoloMatch', backref='player', lazy='dynamic', order_by="desc(SoloMatch.date)")
 
+    profile_bg = db.Column(db.String(100), default='default.png')
+    profile_border = db.Column(db.String(100), default='none')
+
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
 
@@ -87,3 +90,4 @@ class SoloMatch(db.Model):
     lane = db.Column(db.String(20)) 
     date = db.Column(db.BigInteger)
     match_data_json = db.Column(db.Text)
+
