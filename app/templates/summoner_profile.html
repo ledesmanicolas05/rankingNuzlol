@@ -66,44 +66,43 @@
 <input type="hidden" id="data-solo-role-sub" value="{{ solo_data.main_role_name }}">
 
 
-{% set bg_file = player.profile_bg if player.profile_bg else 'default.png' %}
-<div class="profile-hero" style="background-image: url('/static/img/bgs/{{ bg_file }}?v={{ range(1, 999) | random }}');">
+{% set bg_file = player.profile_bg if player and player.profile_bg else 'default.png' %}
+<div class="profile-hero" style="background-image: url('/static/img/bgs/{{ bg_file }}?v={{ range(1, 999) | random }}'); display: flex; align-items: center; justify-content: space-between; padding: 0 40px; min-height: 300px; background-size: cover; background-position: center; position: relative; border-bottom: 2px solid #c8aa6e;">
     
-    <div class="hero-side">
-        {% if nuzlocke or solo_data %}
-            <div class="hero-img-wrapper" style="width: 80px; height: 80px; overflow: hidden;">
-                <img id="header-left-img" class="slot-item" 
-                     src="{{ nuzlocke_mvp.img if nuzlocke_mvp else 'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/29.png' }}" 
-                     alt="Left Icon">
+    <div style="position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); z-index: 1;"></div>
+
+    <div class="hero-side" style="z-index: 2; position: relative;">
+        {% if nuzlocke_mvp %}
+            <div class="hero-img-wrapper" style="width: 80px; height: 80px; overflow: hidden; border: 2px solid #c8aa6e;">
+                <img id="header-left-img" class="slot-item" src="{{ nuzlocke_mvp.img }}" alt="MVP">
             </div>
             <div class="hero-text">
-                <span id="header-left-title" class="hero-title text-fade">{{ nuzlocke_mvp.name if nuzlocke_mvp else '---' }}</span>
-                <span id="header-left-sub" class="hero-subtitle text-fade">{{ nuzlocke_mvp.wins ~ ' Victorias' if nuzlocke_mvp else 'Sin victorias' }}</span> 
+                <span id="header-left-title" class="hero-title">{{ nuzlocke_mvp.name }}</span>
+                <span id="header-left-sub" class="hero-subtitle">{{ nuzlocke_mvp.wins }} Victorias</span> 
             </div>
         {% endif %}
     </div>
 
-    <div class="hero-center">
-        <div class="main-profile-wrapper">
+    <div class="hero-center" style="z-index: 2; position: relative; text-align: center;">
+        <div class="main-profile-wrapper" style="position: relative; width: 120px; height: 120px; margin: 0 auto;">
             {% if player.profile_border and player.profile_border != 'none' %}
-                <img src="/static/img/borders/{{ player.profile_border }}" class="summoner-border-overlay">
+                <img src="/static/img/borders/{{ player.profile_border }}" class="summoner-border-overlay" style="position: absolute; top: -15px; left: -15px; width: 150px; height: 150px; z-index: 10; pointer-events: none;">
             {% endif %}
-            
-            <img src="{{ player.icon }}" alt="Icono" class="profile-icon-large">
+            <img src="{{ player.icon }}" alt="Icono" class="profile-icon-large" style="width: 100%; height: 100%; object-fit: cover; border: 2px solid #c8aa6e;">
         </div>
-        <h1 class="profile-name">
-            {{ player.nombre_corto }} <span class="profile-tag">#{{ player.tag }}</span>
+        <h1 class="profile-name" style="margin-top: 15px; text-shadow: 0 2px 10px rgba(0,0,0,0.8);">
+            {{ player.nombre_corto }} <span class="profile-tag" style="color: #888;">#{{ player.tag }}</span>
         </h1>
     </div>
 
-    <div class="hero-side right-side">
-        {% if nuzlocke or solo_data %}
-            <div class="hero-img-wrapper square" style="overflow: hidden;">
+    <div class="hero-side right-side" style="z-index: 2; position: relative; text-align: right;">
+        {% if nuzlocke %}
+            <div class="hero-img-wrapper square" style="width: 80px; height: 80px; overflow: hidden; border: 2px solid #c8aa6e; margin-left: auto;">
                 <img id="header-right-img" class="slot-item" src="{{ nuzlocke_lane_img }}" alt="Lane">
             </div>
             <div class="hero-text">
-                <span id="header-right-title" class="hero-title text-fade">Rol Nuzlol</span>
-                <span id="header-right-sub" class="hero-subtitle text-fade">{{ nuzlocke.lane if nuzlocke else '---' }}</span>
+                <span id="header-right-title" class="hero-title">Rol Nuzlol</span>
+                <span id="header-right-sub" class="hero-subtitle">{{ nuzlocke.lane }}</span>
             </div>
         {% endif %}
     </div>
