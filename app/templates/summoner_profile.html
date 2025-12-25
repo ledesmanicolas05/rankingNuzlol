@@ -67,7 +67,7 @@
 
 
 {% set bg_file = player.profile_bg if player.profile_bg else 'default.png' %}
-<div class="profile-hero" style="background-image: url('/static/img/bgs/{{ bg_file }}');">
+<div class="profile-hero" style="background-image: url('/static/img/bgs/{{ bg_file }}?v={{ range(1, 999) | random }}');">
     
     <div class="hero-side">
         {% if nuzlocke or solo_data %}

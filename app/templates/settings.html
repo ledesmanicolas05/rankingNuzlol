@@ -165,9 +165,7 @@
 
     function selectItem(type, value, element) {
         selectedSettings[type] = value;
-        // Limpiar otros del mismo tipo
         document.querySelectorAll('.' + type + '-opt').forEach(el => el.classList.remove('active'));
-        // Activar actual
         element.classList.add('active');
     }
 
