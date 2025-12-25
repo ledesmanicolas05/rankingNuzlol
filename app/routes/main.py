@@ -517,7 +517,7 @@ def toggle_pause():
 def settings():
     # Buscamos el nuzlocke activo para pasarle el objeto completo al HTML
     active_run = NuzlockeRun.query.filter_by(user_id=current_user.id, is_active=True).first()
-    return render_template('settings.html', active_run=active_run)
+    return render_template('settings.html', active_run=active_run, player=current_user)
 
 @main_bp.route('/api/user/update-cosmetics', methods=['POST'])
 @login_required # Asegúrate de que el usuario esté logueado
