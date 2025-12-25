@@ -18,6 +18,8 @@ header h1 {
     font-size: 2.5rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5); margin-bottom: 30px; text-align: center;
 }
 
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Spiegel:wght@400;700&display=swap');
 
 /* =========================================
    TABLA DE RANKING (DISEÑO MODERNO)
@@ -2134,8 +2136,6 @@ header h1 {
     /* =========================================
    VARIABLES GLOBALES Y FUENTES
    ========================================= */
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Spiegel:wght@400;700&display=swap');
 
 :root {
     --bg-dark: #010a13;
@@ -2510,7 +2510,6 @@ h1, h2, h3, h4, .page-title-lol, .block-title, .sidebar-item, .nuz-title {
     position: relative;
     border-bottom: 2px solid #c8aa6e;
     transition: background 0.5s ease;
-    background-image: url('/static/img/bgs/{{ player.profile_bg or "default.png" }}');
 }
 
 /* Capa oscura para que el texto siempre sea legible sobre cualquier fondo */
