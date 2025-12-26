@@ -2547,11 +2547,15 @@ h1, h2, h3, h4, .page-title-lol, .block-title, .sidebar-item, .nuz-title {
 
 .summoner-border-overlay {
     position: absolute;
+    /* Centrado absoluto */
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%); /* Centra el marco perfectamente */
-    width: 190px;  /* El marco debe ser un poco más grande que el icono (150 + margen) */
-    height: 190px;
+    transform: translate(-50%, -50%); 
+    
+    /* Ajuste de tamaño proporcional */
+    width: 195px;  /* Aumentamos el ancho para que el "hueco" cubra el icono */
+    height: auto;  /* Deja que la altura se calcule sola para no distorsionar */
+    
     pointer-events: none;
     z-index: 10;
 }
