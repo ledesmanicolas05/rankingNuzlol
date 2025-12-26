@@ -89,6 +89,9 @@ def summoner_profile(name, tag):
     }
 
     if user_db: 
+
+        player_data['profile_bg'] = user_db.profile_bg
+        player_data['profile_border'] = user_db.profile_border
         # ==========================================
         # 1. LÓGICA SOLO/DUO
         # ==========================================
