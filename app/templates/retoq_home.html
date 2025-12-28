@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+
+{% block title %}RETO-Q - Muerte Súbita{% endblock %}
+
+{% block content %}
+<div class="retoq-container fade-in">
+    
+    <div class="retoq-header">
+        <h1 class="glitch-text" data-text="RETO-Q">RETO-Q</h1>
+        <p class="subtitle">LA LIGA DE LOS CONDENADOS</p>
+        <div class="stats-bar">
+            <span>JUGADORES VIVOS: <strong style="color: #fff;">{{ challengers|selectattr('retoq_banned', 'false')|list|length }}</strong></span>
+            <span>ELIMINADOS: <strong style="color: #ff4c4c;">{{ challengers|selectattr('retoq_banned', 'true')|list|length }}</strong></span>
+        </div>
+    </div>
+
+    <div class="ranking-panel">
+        <table class="retoq-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>GLADIADOR</th>
+                    <th>PROGRESO SEMANAL</th>
+                    <th>ESTADO</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for player in challengers|sort(attribute='points', reverse=True) %}
+                <tr class="player-row {{ 'banned-row' if player.retoq_banned else '' }}">
+                    
+                    <td class="rank-num">
+                        {% if loop.index == 1 and not player.retoq_banned %}👑{% else %}{{ loop.index }}{% endif %}
+                    </td>
+
+                    <td class="player-info">
+                        <div class="player-flex">
+                            <img src="{{ player.icon or 'https://ddragon.leagueoflegends.com/cdn/14.23.1/img/profileicon/29.png' }}" 
+                                 class="player-icon {{ 'banned-icon' if player.retoq_banned }}">
+                            <div>
+                                <a href="{{ url_for('main.summoner_profile', name=player.riot_name, tag=player.riot_tag) }}" 
+                                   class="player-name">
+                                    {{ player.riot_name }}
+                                </a>
+                                <span class="player-lp">{{ player.points }} LP</span>
+                            </div>
+                        </div>
+                    </td>
+
+                    <td>
+                        <div class="progress-wrapper">
+                            <div class="progress-label">
+                                {{ player.retoq_weekly_games }} / 5 PARTIDAS
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill" 
+                                     style="width: {{ (player.retoq_weekly_games / 5) * 100 }}%; 
+                                            background: {{ '#ff4c4c' if player.retoq_weekly_games <= 5 else '#660000' }};">
+                                </div>
+                            </div>
+                            {% if player.retoq_weekly_games > 5 %}
+                                <small style="color: #ff4c4c;">⚠️ EXCESO DE PARTIDAS</small>
+                            {% endif %}
+                        </div>
+                    </td>
+
+                    <td class="status-cell">
+                        {% if player.retoq_banned %}
+                            <span class="badge-dead">ELIMINADO</span>
+                        {% elif player.retoq_weekly_games == 5 %}
+                            <span class="badge-safe">A SALVO</span>
+                        {% else %}
+                            <span class="badge-danger">EN RIESGO</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<style>
+    /* Fondo y Contenedor */
+    .retoq-container {
+        margin-top: 40px;
+        padding: 20px;
+    }
+
+    .retoq-header {
+        text-align: center;
+        margin-bottom: 50px;
+        border-bottom: 2px solid #ff4c4c;
+        padding-bottom: 20px;
+    }
+
+    .glitch-text {
+        font-size: 4rem;
+        color: #ff4c4c;
+        text-shadow: 0 0 10px rgba(255, 76, 76, 0.5);
+        margin: 0;
+        font-family: 'Montserrat', sans-serif;
+        font-weight: 900;
+        letter-spacing: 5px;
+    }
+
+    .subtitle {
+        color: #888;
+        letter-spacing: 3px;
+        margin-top: 5px;
+        font-size: 1.2rem;
+    }
+
+    .stats-bar {
+        display: flex;
+        justify-content: center;
+        gap: 40px;
+        margin-top: 20px;
+        font-size: 0.9rem;
+        color: #aaa;
+    }
+
+    /* Tabla Estilo Hardcore */
+    .ranking-panel {
+        background: rgba(10, 0, 0, 0.9);
+        border: 1px solid #330000;
+        box-shadow: 0 0 30px rgba(255, 0, 0, 0.1);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .retoq-table {
+        width: 100%;
+        border-collapse: collapse;
+        color: #e0e0e0;
+    }
+
+    .retoq-table th {
+        background: #1a0505;
+        color: #ff4c4c;
+        padding: 20px;
+        text-align: left;
+        font-weight: bold;
+        letter-spacing: 1px;
+        border-bottom: 2px solid #4a0000;
+    }
+
+    .retoq-table td {
+        padding: 15px 20px;
+        border-bottom: 1px solid #2a0a0a;
+        vertical-align: middle;
+    }
+
+    .player-row:hover {
+        background: rgba(255, 76, 76, 0.05);
+    }
+
+    .player-flex {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .player-icon {
+        width: 45px;
+        height: 45px;
+        border-radius: 50%;
+        border: 2px solid #ff4c4c;
+    }
+
+    .player-name {
+        color: #fff;
+        text-decoration: none;
+        font-weight: bold;
+        font-size: 1.1rem;
+        display: block;
+    }
+
+    .player-lp {
+        color: #888;
+        font-size: 0.85rem;
+    }
+
+    /* Barra de Progreso */
+    .progress-track {
+        background: #330000;
+        height: 8px;
+        width: 150px;
+        border-radius: 4px;
+        margin-top: 5px;
+        overflow: hidden;
+    }
+
+    .progress-fill {
+        height: 100%;
+        background: #ff4c4c;
+        box-shadow: 0 0 10px #ff4c4c;
+        transition: width 0.5s ease;
+    }
+
+    .progress-label {
+        font-size: 0.8rem;
+        color: #aaa;
+        font-weight: bold;
+    }
+
+    /* Badges de Estado */
+    .badge-dead {
+        background: #1a0000;
+        color: #555;
+        border: 1px solid #333;
+        padding: 5px 10px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
+
+    .badge-safe {
+        background: rgba(40, 167, 69, 0.2);
+        color: #28a745;
+        border: 1px solid #28a745;
+        padding: 5px 10px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
+
+    .badge-danger {
+        background: rgba(255, 193, 7, 0.1);
+        color: #ffc107;
+        border: 1px solid #ffc107;
+        padding: 5px 10px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
+
+    /* Estilos para Baneados (Muertos) */
+    .banned-row {
+        opacity: 0.4;
+        background: #000;
+        filter: grayscale(100%);
+    }
+
+    .banned-row:hover {
+        opacity: 0.6;
+    }
+    
+    .banned-icon {
+        border-color: #555;
+    }
+</style>
+{% endblock %}
