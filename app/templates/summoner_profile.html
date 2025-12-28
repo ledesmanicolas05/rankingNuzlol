@@ -202,30 +202,31 @@
                     </div>
                     {% endif %}
                 </div>
-            </div>
 
-            <div class="nuzlol-history-section"  style="max-width: 800px; margin: 40px auto 0 auto; text-align: left;">
-                <div style="border-bottom: 1px solid #c8aa6e; margin-bottom: 20px; padding-bottom: 10px;">
-                    <h3 style="color: #f0e6d2; font-family: sans-serif; text-transform: uppercase; margin: 0;">Historial Flex (Nómina Activa)</h3>
-                </div>
                 
-                <div id="match-list-container" class="match-list" style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px;">
-                    {% if nuzlocke_matches %}
-                        {% for match in nuzlocke_matches %}
-                            {% include 'partials/match_card.html' %}
-                        {% endfor %}
-                    {% else %}
-                        <div style="text-align: center; padding: 30px; background: rgba(20, 20, 30, 0.6); border: 1px dashed #555; color: #a09b8c; border-radius: 8px;">
-                            <p>No se encontraron partidas recientes en Flex con estos campeones.</p>
-                        </div>
+                <div class="nuzlol-history-section"  style="max-width: 800px; margin: 40px auto 0 auto; text-align: left;">
+                    <div style="border-bottom: 1px solid #c8aa6e; margin-bottom: 20px; padding-bottom: 10px;">
+                        <h3 style="color: #f0e6d2; font-family: sans-serif; text-transform: uppercase; margin: 0;">Historial Flex (Nómina Activa)</h3>
+                    </div>
+                    
+                    <div id="match-list-container" class="match-list" style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px;">
+                        {% if nuzlocke_matches %}
+                            {% for match in nuzlocke_matches %}
+                                {% include 'partials/match_card.html' %}
+                            {% endfor %}
+                        {% else %}
+                            <div style="text-align: center; padding: 30px; background: rgba(20, 20, 30, 0.6); border: 1px dashed #555; color: #a09b8c; border-radius: 8px;">
+                                <p>No se encontraron partidas recientes en Flex con estos campeones.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                
+                    {% if nuzlocke_matches|length >= 10 %}
+                    <div style="text-align: center; margin-top: 20px;">
+                        <button id="btn-load-more" onclick="loadMoreHistory()" style="background: transparent; border: 1px solid #c8aa6e; color: #c8aa6e; padding: 8px 20px; cursor: pointer; transition: 0.3s; font-weight: bold;">▼ VER MÁS ANTIGUAS</button>
+                    </div>
                     {% endif %}
                 </div>
-
-                {% if nuzlocke_matches|length >= 10 %}
-                <div style="text-align: center; margin-top: 20px;">
-                    <button id="btn-load-more" onclick="loadMoreHistory()" style="background: transparent; border: 1px solid #c8aa6e; color: #c8aa6e; padding: 8px 20px; cursor: pointer; transition: 0.3s; font-weight: bold;">▼ VER MÁS ANTIGUAS</button>
-                </div>
-                {% endif %}
             </div>
 
         {% else %}
