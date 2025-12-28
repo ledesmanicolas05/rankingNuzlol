@@ -19,7 +19,7 @@ def create_app(config_class=Config):
 
     with app.app_context():
         from app import models  
-        # db.create_all()
+        db.create_all()
 
     from app.routes.main import main_bp
     from app.routes.auth import auth_bp

@@ -29,6 +29,7 @@
         </div>
 
         <div id="section-seguridad" class="tab-content">
+            
             <div class="section-block block-appear" style="--order: 1">
                 <div class="block-header" style="padding: 30px 40px 10px;">
                     <h2 class="block-title">Seguridad de la Cuenta</h2>
@@ -62,22 +63,43 @@
             </div>
 
             {% if active_run %}
-            <div class="section-block block-appear" style="--order: 2">
-                <div class="block-header" style="padding: 30px 40px 10px;">
-                    <h2 class="block-title">Estado del Radar</h2>
-                    <p class="block-subtitle">Pausa el registro de partidas si quieres jugar Flex sin afectar tu Nuzlocke.</p>
-                </div>
-                <div class="setting-row no-border">
-                    <div class="input-group">
-                        <span class="label-tag">SINCRONIZACIÓN</span>
-                        <span class="current-value">{{ '⏸️ PAUSADO' if active_run.is_paused else '▶️ REGISTRANDO' }}</span>
+                
+                <div class="section-block block-appear" style="--order: 2">
+                    <div class="block-header" style="padding: 30px 40px 10px;">
+                        <h2 class="block-title">Estado del Radar</h2>
+                        <p class="block-subtitle">Pausa el registro de partidas si quieres jugar Flex sin afectar tu Nuzlocke.</p>
                     </div>
-                    <form action="{{ url_for('main.toggle_pause') }}" method="POST">
-                        <button type="submit" class="btn-hextech">{{ 'REANUDAR RADAR' if active_run.is_paused else 'PAUSAR NUZLOL' }}</button>
-                    </form>
+                    <div class="setting-row no-border">
+                        <div class="input-group">
+                            <span class="label-tag">SINCRONIZACIÓN</span>
+                            <span class="current-value">{{ '⏸️ PAUSADO' if active_run.is_paused else '▶️ REGISTRANDO' }}</span>
+                        </div>
+                        <form action="{{ url_for('main.toggle_pause') }}" method="POST">
+                            <button type="submit" class="btn-hextech">{{ 'REANUDAR RADAR' if active_run.is_paused else 'PAUSAR NUZLOL' }}</button>
+                        </form>
+                    </div>
                 </div>
-            </div>
+
+                <div class="section-block danger-zone-glow block-appear" style="--order: 3">
+                    <div class="setting-row no-border">
+                        <div class="input-group">
+                            <span class="label-tag danger-text">ZONA DE ALTO RIESGO</span>
+                            <h2 class="block-title danger-text" style="margin: 5px 0;">REINICIAR TODO EL PROGRESO</h2>
+                            <p class="block-subtitle">Esta acción eliminará tus campeones y todo el historial actual de este Nuzlocke.</p>
+                        </div>
+                        <button class="btn-danger-lol" onclick="confirmDeleteNuzlocke()">BORRAR NUZLOCKE</button>
+                    </div>
+                    <div class="danger-bar"></div>
+                </div>
+
+            {% else %}
+                <div class="section-block block-appear" style="--order: 2; opacity: 0.6;">
+                    <div class="setting-row no-border" style="justify-content: center; padding: 50px;">
+                        <p class="block-subtitle">No tienes un desafío Nuzlocke activo en este momento.</p>
+                    </div>
+                </div>
             {% endif %}
+
         </div>
 
         <div id="section-cuenta" class="tab-content" style="display: none;">
@@ -87,39 +109,45 @@
                     <p class="block-subtitle">Selecciona los cosméticos para tu perfil de invocador.</p>
                 </div>
 
-                <div class="custom-group">
-                    <h3 class="label-tag" style="margin-left: 40px;">FONDO DE PERFIL</h3>
+                <div class="custom-group" style="margin-top: 30px;">
+                    <h3 class="label-tag" style="margin-left: 40px;">MIS FONDOS DESBLOQUEADOS</h3>
                     <div class="cosmetic-grid">
-                        <div class="cosmetic-item bg-opt active" onclick="selectItem('bg', 'default.png', this)">
+                        
+                        <div class="cosmetic-item bg-opt {{ 'active' if player.profile_bg == 'default.png' }}" 
+                             onclick="selectItem('bg', 'default.png', this)">
                             <img src="/static/img/bgs/default.png" alt="Default">
                             <span>Clásico</span>
                         </div>
-                        <div class="cosmetic-item bg-opt" onclick="selectItem('bg', 'kaisa.jpg', this)">
-                            <img src="/static/img/bgs/kaisa.jpg" alt="Kaisa">
-                            <span>Kai'Sa</span>
+                    
+                        {% for item in player.owned_items if item.type == 'background' %}
+                        <div class="cosmetic-item bg-opt {{ 'active' if player.profile_bg == item.image_url }}" 
+                             onclick="selectItem('bg', '{{ item.image_url }}', this)">
+                            <img src="/static/img/bgs/{{ item.image_url }}">
+                            <span>{{ item.name }}</span>
                         </div>
-                        <div class="cosmetic-item bg-opt" onclick="selectItem('bg', 'viego.jpg', this)">
-                            <img src="/static/img/bgs/viego.jpg" alt="Viego">
-                            <span>Rey Arruinado</span>
-                        </div>
+                        {% endfor %}
+                        
                     </div>
                 </div>
 
                 <div class="custom-group" style="margin-top: 30px;">
-                    <h3 class="label-tag" style="margin-left: 40px;">MARCO DE INVOCADOR</h3>
+                    <h3 class="label-tag" style="margin-left: 40px;">MARCOS DESBLOQUEADOS</h3>
                     <div class="cosmetic-grid border-grid">
-                        <div class="cosmetic-item border-opt" onclick="selectItem('border', 'none', this)">
+
+                        <div class="cosmetic-item border-opt {{ 'active' if player.profile_border == 'none' }}" 
+                             onclick="selectItem('border', 'none', this)">
                             <div class="border-empty">NONE</div>
                             <span>Sin Marco</span>
                         </div>
-                        <div class="cosmetic-item border-opt active" onclick="selectItem('border', 'gold.png', this)">
-                            <img src="/static/img/borders/gold.png" alt="Oro">
-                            <span>Nivel Oro</span>
+                    
+                        {% for item in player.owned_items if item.type == 'border' %}
+                        <div class="cosmetic-item border-opt {{ 'active' if player.profile_border == item.image_url }}" 
+                             onclick="selectItem('border', '{{ item.image_url }}', this)">
+                            <img src="/static/img/borders/{{ item.image_url }}" alt="{{ item.name }}">
+                            <span>{{ item.name }}</span>
                         </div>
-                        <div class="cosmetic-item border-opt" onclick="selectItem('border', 'diamond.png', this)">
-                            <img src="/static/img/borders/diamond.png" alt="Diamante">
-                            <span>Nivel Diamante</span>
-                        </div>
+                        {% endfor %}
+                    
                     </div>
                 </div>
 

@@ -2,7 +2,7 @@ from flask import Blueprint, render_template, jsonify, current_app, request, ren
 from flask_login import current_user, login_required 
 from werkzeug.security import generate_password_hash
 from app import db
-from app.models import User, NuzlockeRun, NuzlockeChampion, NuzlockeMatch, SoloMatch
+from app.models import ShopItem, User, NuzlockeRun, NuzlockeChampion, NuzlockeMatch, SoloMatch
 from collections import Counter
 from app.config import Config # <--- IMPORTANTE: ESTO FALTABA
 from sqlalchemy import text
@@ -96,7 +96,7 @@ def summoner_profile(name, tag):
         # 1. LÓGICA SOLO/DUO
         # ==========================================
         try:
-            service.sync_solo_matches(user_db)
+            # service.sync_solo_matches(user_db)
             db_solo_matches = user_db.solo_matches.limit(10).all()
             lanes_played = []
             
@@ -172,7 +172,7 @@ def summoner_profile(name, tag):
                 db.session.commit()
 
             # Historial Nuzlocke
-            service.sync_nuzlocke_matches(active_run, puuid)
+            # service.sync_nuzlocke_matches(active_run, puuid)
             all_db_matches = active_run.matches.filter_by(is_ignored=False).all()
             
             dead_names = set()
@@ -535,3 +535,50 @@ def update_cosmetics():
         return jsonify({'success': True})
     
     return jsonify({'success': False}), 404
+
+# main.py
+
+# main.py
+
+@main_bp.route('/shop')
+@login_required
+def shop():
+    items = ShopItem.query.all()
+    # Obtenemos IDs de ítems que el usuario ya compró para deshabilitar botones
+    owned_ids = [item.id for item in current_user.owned_items]
+    return render_template('shop.html', items=items, owned_ids=owned_ids)
+
+@main_bp.route('/shop/buy/<int:item_id>', methods=['POST'])
+@login_required # Importante: solo usuarios logueados pueden comprar
+def buy_item(item_id):
+    # 1. Buscamos el ítem o devolvemos 404 si no existe
+    item = ShopItem.query.get_or_404(item_id)
+    
+    # 2. Verificamos si ya es dueño (SQLAlchemy revisa la tabla user_items automáticamente)
+    if item in current_user.owned_items:
+        return jsonify({'success': False, 'message': 'Ya posees este artículo.'})
+    
+    # 3. Verificamos si tiene puntos suficientes
+    if current_user.points < item.price:
+        return jsonify({'success': False, 'message': f'Te faltan {item.price - current_user.points} puntos.'})
+    
+    # 4. Procesamos la transacción
+    try:
+        # Restamos los puntos
+        current_user.points -= item.price
+        
+        # Agregamos a la colección (Esto llena la tabla user_items que viste en Railway)
+        current_user.owned_items.append(item)
+        
+        # Guardamos todo en un solo commit para seguridad
+        db.session.commit()
+        
+        return jsonify({
+            'success': True, 
+            'message': f'¡Excelente! Has adquirido: {item.name}',
+            'new_points': current_user.points
+        })
+    except Exception as e:
+        db.session.rollback() # Si algo falla, cancelamos los cambios
+        print(f"Error en compra: {e}")
+        return jsonify({'success': False, 'message': 'Error interno en la tienda.'})

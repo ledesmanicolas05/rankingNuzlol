@@ -7,6 +7,11 @@ from datetime import datetime
 def load_user(id):
     return User.query.get(int(id))
 
+user_items = db.Table('user_items',
+    db.Column('user_id', db.Integer, db.ForeignKey('user.id')),
+    db.Column('item_id', db.Integer, db.ForeignKey('shop_item.id'))
+)
+
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     # Aumentamos un poco el margen de los nombres por seguridad
@@ -18,12 +23,14 @@ class User(UserMixin, db.Model):
     
     # Los hashes scrypt de Werkzeug superan los 128 caracteres frecuentemente
     password_hash = db.Column(db.String(256)) 
+    points = db.Column(db.Integer, default=0) #
     
     last_soloq_update = db.Column(db.DateTime, default=datetime.utcnow)
     
     # Relaciones
     nuzlockes = db.relationship('NuzlockeRun', backref='player', lazy='dynamic')
     solo_matches = db.relationship('SoloMatch', backref='player', lazy='dynamic', order_by="desc(SoloMatch.date)")
+    owned_items = db.relationship('ShopItem', secondary=user_items, backref='owners')
 
     profile_bg = db.Column(db.String(100), default='default.png')
     profile_border = db.Column(db.String(100), default='none')
@@ -91,3 +98,9 @@ class SoloMatch(db.Model):
     date = db.Column(db.BigInteger)
     match_data_json = db.Column(db.Text)
 
+class ShopItem(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(50))
+    type = db.Column(db.String(20)) # 'border' o 'background'
+    image_url = db.Column(db.String(100)) # ej: 'kaisa.jpg' o 'gold.png'
+    price = db.Column(db.Integer, default=500)

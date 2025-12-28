@@ -448,6 +448,26 @@ class RiotService:
                                 db.session.add(new_match)
                                 print(f"✨ Partida {m_id} anotada a {target_user.riot_name} ({participant['championName']})")
 
+                                if participant['win']:
+                                    kills = participant['kills']
+                                    deaths = participant['deaths']
+                                    assists = participant['assists']
+                                    
+                                    # Determinamos la lógica según el rol del Nuzlocke
+                                    if run.lane.upper() == 'SUPPORT':
+                                        puntos_partida = (kills * 10) - (deaths * 7) + (assists * 10)
+                                    else:
+                                        puntos_partida = (kills * 10) - (deaths * 10) + (assists * 5)
+                                    
+                                    # Aseguramos que no gane puntos negativos si le fue muy mal
+                                    puntos_ganados = max(0, puntos_partida)
+                                    
+                                    # Buscamos al dueño del Nuzlocke para sumarle los puntos
+                                    owner = User.query.get(run.user_id)
+                                    if owner:
+                                        owner.points += puntos_ganados
+                                        print(f"💰 {owner.riot_name} ganó {puntos_ganados} puntos!")
+
             # Marcamos la última actualización del Nuzlocke que disparó la búsqueda
             run.last_update = ahora
             db.session.commit()

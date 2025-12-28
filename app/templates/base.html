@@ -100,6 +100,11 @@
         </div>
         
         <div class="nav-user-section">
+
+            <a href="{{ url_for('main.shop') }}" class="nav-cart-btn" title="Tienda Hextech">
+                <i class="fa-solid fa-cart-shopping"></i>
+            </a>
+            
             {% if current_user.is_authenticated %}
                 <div class="user-info-text">
                     <span class="user-name-text">{{ current_user.riot_name }}</span>

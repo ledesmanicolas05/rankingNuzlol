@@ -354,12 +354,8 @@ header h1 {
 /* --- SECCIÓN PESTAÑAS (TABLA AMPLIA) --- */
 .profile-tabs-section {
     width: 100%;
-    /* 🔴 CAMBIO AQUÍ: De 800px a 1200px para ensanchar hasta los bordes */
-    max-width: 1200px; 
-    margin-top: 40px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    max-width: 100%;         /* Que ocupe todo el ancho para que el fondo se extienda */
+    background: transparent;
 }
 
 .tabs-header {
@@ -377,7 +373,7 @@ header h1 {
 .tabs-line {
     width: 100%;
     height: 3px;
-    background: linear-gradient(90deg, transparent, #c8aa6e, transparent); /* Línea dorada degradada */
+    background: linear-gradient(#c8aa6e); /* Línea dorada degradada */
     margin-bottom: 0;
 }
 
@@ -385,39 +381,52 @@ header h1 {
 .tabs-buttons {
     display: flex;
     width: 100%;
-    justify-content: space-around; /* Distribución equitativa */
-    background: linear-gradient(180deg, rgba(200,170,110,0.1) 0%, transparent 100%);
-    padding: 15px 0;
+    justify-content: center; /* Centrado para que se vea como la imagen 1 */
+    gap: 120px;              /* Espacio amplio entre FLEX, NUZLOL y SOLO */
+    
+    /* CAMBIO PRINCIPAL: Fondo con imagen */
+    background-image: url('/static/img/runes_bg.jpg'); /* <--- Pon aquí el nombre de tu archivo */
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    
+    padding: 35px 0;         /* Más alto para que luzca el patrón de fondo */
+    position: relative;
+    
+    /* Bordes dorados muy finos como en la imagen */
+    border-top: 1px solid rgba(200, 170, 110, 0.3);
+    border-bottom: 1px solid rgba(200, 170, 110, 0.3);
 }
 
 .tab-btn {
-    font-size: 1.2rem;
-    font-weight: 600;
-    color: #888;
-    cursor: pointer;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #a09b8c;
     text-transform: uppercase;
+    letter-spacing: 3px;     /* Texto más separado estilo LoL */
+    background: none;
+    border: none;
+    cursor: pointer;
     position: relative;
-    padding: 5px 20px;
-    transition: color 0.3s;
+    transition: all 0.3s ease;
 }
-
-.tab-btn:hover { color: #c8aa6e; }
 
 .tab-btn.active {
-    color: #f0f0f0;
-    text-shadow: 0 0 10px rgba(255,255,255,0.5);
+    color: #f0e6d2;
+    text-shadow: 0 0 15px rgba(200, 170, 110, 0.6);
 }
 
-/* Indicador visual activo (opcional) */
+/* La rayita dorada pequeña de la imagen 1 */
 .tab-btn.active::after {
     content: '';
     position: absolute;
-    bottom: -5px;
+    bottom: -10px;           /* Un poco más abajo del texto */
     left: 50%;
     transform: translateX(-50%);
-    width: 30px;
-    height: 2px;
+    width: 40px;             /* Ancho corto y elegante */
+    height: 3px;
     background-color: #c8aa6e;
+    box-shadow: 0 0 10px #c8aa6e;
 }
 
 /* Contenido de la Tabla */
@@ -821,85 +830,6 @@ header h1 {
 }
 .logout-item:hover svg { stroke: #e84057; }
 
-/* ... (Mantén todo tu CSS anterior aquí) ... */
-
-/* =========================================
-   SELECTOR DE PESTAÑAS (DISEÑO LÍNEA ELEGANTE)
-   ========================================= */
-
-.profile-tabs-section {
-    width: 100%;
-    /* 🔴 CAMBIO AQUÍ: De 800px a 1200px para ensanchar hasta los bordes */
-    max-width: 1200px; 
-    margin-top: 40px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-left: auto;
-    margin-right: auto;
-}
-
-.tabs-header {
-    display: flex;
-    justify-content: center; 
-    gap: 150px; /* Espacio amplio entre textos */
-    width: 100%;
-    padding: 20px 0;
-    background: linear-gradient(to bottom, rgba(0,0,0,0.4), transparent);
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-    margin-bottom: 20px;
-}
-
-/* La línea superior dorada */
-.tabs-line {
-    width: 100%;
-    height: 3px;
-    background: linear-gradient(90deg, transparent, #c8aa6e, transparent);
-    margin-bottom: 0;
-}
-
-/* Contenedor de botones */
-.tabs-buttons {
-    display: flex;
-    width: 100%;
-    justify-content: space-around; /* Distribución equitativa */
-    background: linear-gradient(180deg, rgba(200,170,110,0.1) 0%, transparent 100%);
-    padding: 15px 0;
-}
-
-/* Los botones de texto */
-.tab-btn {
-    font-size: 1.2rem;
-    font-weight: 600;
-    color: #888;
-    cursor: pointer;
-    text-transform: uppercase;
-    position: relative;
-    padding: 5px 20px;
-    transition: color 0.3s;
-    background: none;
-    border: none;
-    font-family: 'Montserrat', sans-serif;
-}
-
-.tab-btn:hover { color: #c8aa6e; }
-
-.tab-btn.active {
-    color: #f0f0f0;
-    text-shadow: 0 0 10px rgba(255,255,255,0.5);
-}
-
-/* El indicador visual activo (la rayita abajo) */
-.tab-btn.active::after {
-    content: '';
-    position: absolute;
-    bottom: -5px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 30px;
-    height: 2px;
-    background-color: #c8aa6e;
-}
 
 /* --- 2. PANEL DE CONFIGURACIÓN --- */
 .nuzlol-setup-panel {
@@ -2535,6 +2465,7 @@ h1, h2, h3, h4, .page-title-lol, .block-title, .sidebar-item, .nuz-title {
     width: 120px;
     height: 120px;
     margin: 0 auto;
+    margin-bottom: 30px;
 }
 
 .profile-icon-large {
@@ -2550,12 +2481,37 @@ h1, h2, h3, h4, .page-title-lol, .block-title, .sidebar-item, .nuz-title {
     /* Centrado absoluto */
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%); 
+    transform: translate(-50%, -50%);
     
     /* Ajuste de tamaño proporcional */
-    width: 195px;  /* Aumentamos el ancho para que el "hueco" cubra el icono */
+    width: 180px;  /* Aumentamos el ancho para que el "hueco" cubra el icono */
     height: auto;  /* Deja que la altura se calcule sola para no distorsionar */
     
     pointer-events: none;
     z-index: 10;
+}
+
+.nav-cart-btn {
+    color: #c8aa6e; /* Dorado místico */
+    font-size: 1.2rem;
+    margin-right: 20px; /* Espacio con el nombre de usuario */
+    text-decoration: none;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.nav-cart-btn:hover {
+    color: #f0e6d2; /* Blanco crema al pasar el mouse */
+    transform: scale(1.15);
+    filter: drop-shadow(0 0 8px rgba(200, 170, 110, 0.6));
+}
+
+/* Ajuste opcional para móviles si es necesario */
+@media (max-width: 768px) {
+    .nav-cart-btn {
+        margin-right: 10px;
+        font-size: 1rem;
+    }
 }
