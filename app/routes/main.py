@@ -96,7 +96,7 @@ def summoner_profile(name, tag):
         # 1. LÓGICA SOLO/DUO
         # ==========================================
         try:
-            # service.sync_solo_matches(user_db)
+            service.sync_solo_matches(user_db)
             db_solo_matches = user_db.solo_matches.limit(10).all()
             lanes_played = []
             
@@ -172,7 +172,7 @@ def summoner_profile(name, tag):
                 db.session.commit()
 
             # Historial Nuzlocke
-            # service.sync_nuzlocke_matches(active_run, puuid)
+            service.sync_nuzlocke_matches(active_run, puuid)
             all_db_matches = active_run.matches.filter_by(is_ignored=False).all()
             
             dead_names = set()
