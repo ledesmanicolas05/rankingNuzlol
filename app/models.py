@@ -24,6 +24,12 @@ class User(UserMixin, db.Model):
     # Los hashes scrypt de Werkzeug superan los 128 caracteres frecuentemente
     password_hash = db.Column(db.String(256)) 
     points = db.Column(db.Integer, default=0) #
+
+    # --- CAMPOS RETO-Q ---
+    is_retoq = db.Column(db.Boolean, default=False)          # ¿Es participante del reto?
+    retoq_banned = db.Column(db.Boolean, default=False)      # ¿Está eliminado del reto?
+    retoq_weekly_games = db.Column(db.Integer, default=0)    # Contador semanal (0 a 5)
+    retoq_last_week_check = db.Column(db.DateTime, default=datetime.utcnow) # Para controlar resets
     
     last_soloq_update = db.Column(db.DateTime, default=datetime.utcnow)
     

@@ -28,6 +28,21 @@
                 {{ form.confirm_password(class="form-input") }}
             </div>
 
+            <div class="form-group" style="margin: 20px 0; border: 1px solid #ff4c4c; padding: 15px; background: rgba(255, 76, 76, 0.05);">
+                <label class="checkbox-container" style="display: flex; align-items: start; gap: 10px; cursor: pointer;">
+                    <input type="checkbox" name="is_retoq" id="check-retoq" style="margin-top: 5px;">
+                    <div>
+                        <span style="color: #ff4c4c; font-weight: bold; letter-spacing: 1px;">ACTIVAR RETO-Q (HARDCORE)</span>
+                        <p style="color: #888; font-size: 0.8em; margin: 5px 0 0;">
+                            ⚠️ <strong>ADVERTENCIA:</strong> Al marcar esto, tu cuenta entra en modo muerte súbita. 
+                            Debes jugar <strong>exactamente 5 rankeds semanales</strong>. 
+                            Si juegas más o menos, serás <strong>BANEADO</strong> del reto. 
+                            La interfaz cambiará permanentemente.
+                        </p>
+                    </div>
+                </label>
+            </div>
+
             <div class="form-actions">
                 {{ form.submit(class="btn-submit") }}
             </div>

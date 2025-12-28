@@ -2515,3 +2515,31 @@ h1, h2, h3, h4, .page-title-lol, .block-title, .sidebar-item, .nuz-title {
         font-size: 1rem;
     }
 }
+
+/* --- TEMA RETO-Q (OVERRIDE) --- */
+    body.mode-retoq {
+        --color-gold: #ff4c4c;       /* Rojo Sangre */
+        --color-gold-dim: #8a1c1c;   /* Rojo Oscuro */
+        --color-bg-dark: #050000;    /* Negro Puro */
+        --color-bg-panel: #1a0505;   /* Fondo rojizo muy oscuro */
+        background-color: var(--color-bg-dark) !important;
+    }
+
+    /* Forzar cambios en elementos específicos que usan colores hardcodeados */
+    body.mode-retoq .navbar-premium, 
+    body.mode-retoq .modal-lol-container,
+    body.mode-retoq .roulette-container,
+    body.mode-retoq .shop-card {
+        border-color: var(--color-gold) !important;
+        box-shadow: 0 0 15px rgba(255, 76, 76, 0.1);
+    }
+
+    body.mode-retoq .text-gold, 
+    body.mode-retoq h1, 
+    body.mode-retoq h2, 
+    body.mode-retoq a {
+        color: var(--color-gold);
+    }
+    
+    /* Ocultar elementos prohibidos para Reto-Q (Nuzlocke Tabs, etc) */
+    body.mode-retoq .nav-cart-btn { display: none !important; } /* Si no quieres tienda en RetoQ */

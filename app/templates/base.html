@@ -77,7 +77,7 @@
 .res-tag { color: #888; font-size: 0.8em; margin-left: 5px; }
     </style>
 </head>
-<body>
+<body class="{{ 'mode-retoq' if current_user.is_authenticated and current_user.is_retoq else '' }}">
     
     <nav class="navbar-premium">
         <a href="{{ url_for('main.home') }}" class="nav-logo-container">

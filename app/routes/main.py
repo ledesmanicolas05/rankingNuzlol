@@ -30,7 +30,16 @@ def get_rank_value(rank):
     return ranks.get(str(rank).upper(), 0)
 
 @main_bp.route('/')
-def home(): return render_template('index.html')
+def home():
+    if current_user.is_authenticated and current_user.is_retoq:
+        # Lógica para mostrar la tabla Reto-Q
+        # Filtramos solo usuarios Reto-Q, ordenados por Tier/LP (necesitarás lógica de ordenamiento)
+        challengers = User.query.filter_by(is_retoq=True).all()
+        
+        # Renderizamos un template especial o pasamos flag
+        return render_template('retoq_home.html', challengers=challengers)
+        
+    return render_template('index.html')
 
 @main_bp.route('/api/data')
 def get_data():

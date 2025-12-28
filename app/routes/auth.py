@@ -43,12 +43,14 @@ def register():
         name = form.riot_name.data
         tag = form.riot_tag.data
         
+        # Validación local de existencia
         if User.query.filter_by(riot_name=name, riot_tag=tag).first():
             flash('Este invocador ya está registrado.', 'warning')
             return redirect(url_for('auth.register'))
             
         try:
             service = RiotService()
+            # Obtenemos PUUID e ICONO de la API de Riot
             puuid, icon = service._get_puuid_icon(name, tag)
             
             if not puuid:
@@ -59,20 +61,34 @@ def register():
                 flash('Esta cuenta de Riot ya está registrada.', 'warning')
                 return redirect(url_for('auth.register'))
 
-            user = User(riot_name=name, riot_tag=tag, riot_puuid=puuid)
-            user.set_password(form.password.data)
+            # --- CAPTURA DEL CHECKBOX RETO-Q ---
+            # El checkbox HTML envía 'on' si está marcado, o None si no.
+            is_retoq_active = True if request.form.get('is_retoq') else False
+
+            # Creación del Usuario con todos los datos
+            user = User(
+                riot_name=name, 
+                riot_tag=tag, 
+                riot_puuid=puuid,
+                icon=icon,                # <-- IMPORTANTE: Guardamos el icono que nos dio Riot
+                is_retoq=is_retoq_active  # <-- NUEVO: Guardamos si activó el modo Hardcore
+            )
             
-            # Sin set_nuzlol_data (que daba error antes)
+            user.set_password(form.password.data)
             
             db.session.add(user)
             db.session.commit()
             
-            flash('¡Registro exitoso! Ahora puedes ingresar.', 'success')
+            # Mensaje personalizado según el modo elegido
+            if is_retoq_active:
+                flash('¡Registro completado! Has entrado al Reto-Q. No hay vuelta atrás.', 'error') # Usamos 'error' para que salga rojo/alertante
+            else:
+                flash('¡Registro exitoso! Ahora puedes ingresar.', 'success')
+                
             return redirect(url_for('auth.login'))
 
         except Exception as e:
             flash(f'Error: {str(e)}', 'error')
             return redirect(url_for('auth.register'))
         
-    # CORREGIDO: Apunta a 'auth/register.html'
     return render_template('auth/register.html', title='Registrarse', form=form)

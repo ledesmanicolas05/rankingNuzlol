@@ -497,45 +497,67 @@ class RiotService:
     
 
     # =================================================================
-    # SINCRONIZADOR SOLOQ (QUEUE 420)
+    # SINCRONIZADOR SOLOQ (QUEUE 420) + LÓGICA RETO-Q
     # =================================================================
     def sync_solo_matches(self, user):
         """
         Sincroniza partidas Solo/Duo.
-        Mantiene un historial ligero (Max 20 partidas en DB).
+        Aplica reglas de Reto-Q (Contador semanal y Baneos).
         """
         ahora = datetime.utcnow()
+        
         # Cache de 2 minutos
         if user.last_soloq_update and (ahora - user.last_soloq_update) < timedelta(minutes=2):
             return
 
+        # Si el usuario ya está baneado del Reto-Q, opcionalmente podrías dejar de sincronizar
+        # para ahorrar recursos, o seguir sincronizando para que vea su "tumba".
+        # De momento, seguimos sincronizando pero ya no contamos partidas extra.
+        
         print(f"🌍 [RIOT API] Buscando SoloQ para {user.riot_name}...")
         
         try:
-            # Pedimos las ultimas 10
+            # Pedimos las ultimas 10 (Queue 420 = Solo/Duo)
             url = f"https://{Config.REGION_ACCOUNT}.api.riotgames.com/lol/match/v5/matches/by-puuid/{user.riot_puuid}/ids?start=0&count=10&queue=420"
             ids = requests.get(url, headers=self.headers).json()
             
             nuevas = 0
             for m_id in ids:
-                # 1. ¿Ya existe?
+                # 1. ¿Ya existe en base de datos? Si sí, saltamos (no contamos de nuevo)
                 if SoloMatch.query.filter_by(match_id=m_id).first(): continue
 
-                # 2. Descargar
+                # 2. Descargar detalles
                 match_data = self._get_match_raw(m_id)
                 if not match_data: continue
                 info = match_data['info']
                 
                 me = next((p for p in info['participants'] if p['puuid'] == user.riot_puuid), None)
                 if me:
-                    # 3. Guardar
+                    # --- LÓGICA RETO-Q (HARDCORE) ---
+                    # Solo aplicamos reglas si es usuario Reto-Q y aun no está baneado
+                    if user.is_retoq and not user.retoq_banned:
+                        duration = info['gameDuration']
+                        
+                        # REGLA: Remakes no cuentan (Menos de 4 minutos / 240 segs)
+                        is_remake = duration < 240 
+                        
+                        if not is_remake:
+                            user.retoq_weekly_games += 1
+                            print(f"💀 [RETO-Q] {user.riot_name} partida #{user.retoq_weekly_games} registrada.")
+                            
+                            # REGLA: Más de 5 partidas = BAN
+                            if user.retoq_weekly_games > 5:
+                                user.retoq_banned = True
+                                print(f"❌ [BAN] {user.riot_name} ha sido ELIMINADO del Reto-Q (Límite excedido).")
+                    
+                    # 3. Guardar Partida (Se guarda igual para todos)
                     new_match = SoloMatch(
                         user_id=user.id,
                         match_id=m_id,
                         champion_name=me['championName'],
                         win=me['win'],
                         kda=f"{me['kills']}/{me['deaths']}/{me['assists']}",
-                        lane=me.get('teamPosition', 'FILL'), # Guardamos linea para calcular main role
+                        lane=me.get('teamPosition', 'FILL'),
                         date=info['gameCreation'],
                         match_data_json=json.dumps({
                              'cs': me['totalMinionsKilled'] + me['neutralMinionsKilled'],
@@ -554,10 +576,11 @@ class RiotService:
             
             user.last_soloq_update = ahora
             db.session.commit()
-            print(f"✅ SoloQ Sincronizado. {nuevas} nuevas. Limpieza realizada.")
+            print(f"✅ SoloQ Sincronizado. {nuevas} nuevas.")
 
         except Exception as e:
             print(f"❌ Error SoloQ: {e}")
+            # db.session.rollback() # Recomendado agregar rollback si hay error en transacción
 
 
     def get_ranking_data(self):
