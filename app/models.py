@@ -20,6 +20,7 @@ class User(UserMixin, db.Model):
     
     # El PUUID de Riot es largo, 256 es una medida segura para Postgres
     riot_puuid = db.Column(db.String(256), unique=True) 
+    icon = db.Column(db.String(256))
     
     # Los hashes scrypt de Werkzeug superan los 128 caracteres frecuentemente
     password_hash = db.Column(db.String(256)) 
