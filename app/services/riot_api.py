@@ -121,7 +121,7 @@ class RiotService:
         # Definimos el icono por defecto por si falla la llamada
         default_icon = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/profileicon/29.png"
 
-        # 1. Inicializamos el objeto con todos los campos necesarios, incluyendo los de Flex
+        # 1. Inicializamos el objeto con todos los campos necesarios
         player_data = {
             "tier": "UNRANKED", "rank": "", "lp": 0,             # Datos para SoloQ
             "flex_tier": "UNRANKED", "flex_rank": "", "flex_lp": 0, # Datos para Nuzlol (Flex)
@@ -185,6 +185,36 @@ class RiotService:
                         'winrate': round((solo['wins']/(solo['wins']+solo['losses']))*100, 1)
                     })
 
+                    # ==============================================================================
+                    # NUEVO: ACTUALIZACIÓN DE BASE DE DATOS PARA RETO-Q
+                    # ==============================================================================
+                    # Buscamos al usuario en la DB para guardar estos datos permanentemente
+                    user_db = User.query.filter_by(riot_puuid=puuid).first()
+                    if user_db:
+                        # Guardamos los datos reales para mostrarlos en la tabla Reto-Q
+                        user_db.solo_tier = solo['tier']
+                        user_db.solo_rank = solo['rank']
+                        user_db.solo_lp = solo['leaguePoints']
+
+                        # Calculamos el Score numérico para ordenar la tabla (Ladder Score)
+                        tiers = {'IRON': 0, 'BRONZE': 400, 'SILVER': 800, 'GOLD': 1200, 
+                                 'PLATINUM': 1600, 'EMERALD': 2000, 'DIAMOND': 2400, 
+                                 'MASTER': 2800, 'GRANDMASTER': 2800, 'CHALLENGER': 2800}
+                        ranks = {'IV': 0, 'III': 100, 'II': 200, 'I': 300}
+
+                        base = tiers.get(user_db.solo_tier, 0)
+                        sub = ranks.get(user_db.solo_rank, 0)
+
+                        # En rangos Apex (Master+), los LP suman directo al base
+                        if user_db.solo_tier in ['MASTER', 'GRANDMASTER', 'CHALLENGER']:
+                            user_db.ladder_score = base + user_db.solo_lp
+                        else:
+                            user_db.ladder_score = base + sub + user_db.solo_lp
+                        
+                        db.session.commit()
+                        print(f"✅ Rango actualizado en DB para {user_db.riot_name}: {user_db.solo_tier} {user_db.solo_rank}")
+                    # ==============================================================================
+
                 # Procesar Flex (Para el Nuzlol)
                 flex = next((i for i in entries if i["queueType"] == "RANKED_FLEX_SR"), None)
                 if flex:
@@ -193,7 +223,9 @@ class RiotService:
                         'flex_rank': flex['rank'],
                         'flex_lp': flex['leaguePoints']
                     })
-        except: pass
+        except Exception as e:
+            print(f"Error actualizando liga: {e}")
+            pass
 
         # --- BLOQUE 3: MEJORES CAMPEONES (MAESTRÍA) ---
         try:
@@ -214,7 +246,6 @@ class RiotService:
             r_s = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/{puuid}", headers=self.headers)
             if r_s.status_code == 200:
                 s_data = r_s.json()
-                # Usamos la versión de DDragon del servicio para la URL
                 player_data['icon'] = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/profileicon/{s_data['profileIconId']}.png"
                 player_data['level'] = s_data['summonerLevel']
         except: pass

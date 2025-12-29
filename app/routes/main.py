@@ -56,8 +56,11 @@ def summoner_profile(name, tag):
     key = f"{name}-{tag}"
     player_data = None
     puuid = None
+    
+    # Buscamos al usuario en la DB
     user_db = User.query.filter_by(riot_name=name, riot_tag=tag).first()
 
+    # Intento de recuperar de memoria o inicializar
     if key in service.memory:
         player_data = service.memory[key]['data']
         puuid = service.memory[key]['puuid']
@@ -67,8 +70,10 @@ def summoner_profile(name, tag):
             player_data = memoria['data']
             puuid = memoria['puuid']
     
-    if not player_data: return "Jugador no encontrado.", 404
+    if not player_data: 
+        return "Jugador no encontrado.", 404
 
+    # Si faltan datos, intentamos actualizar
     if not player_data.get('matches'):
         try:
             nuevos_datos = service.update_summoner_profile(puuid)
@@ -80,7 +85,8 @@ def summoner_profile(name, tag):
     if current_user.is_authenticated and user_db:
         is_owner = (current_user.id == user_db.id)
 
-    # --- INICIALIZAR VARIABLES (Para evitar errores 'undefined') ---
+    # --- INICIALIZAR VARIABLES (Valores por defecto) ---
+    # Esto es vital: Si es Reto-Q, se quedarán así (vacías)
     nuzlocke_data = None
     nuzlocke_matches = [] 
     is_game_over = False
@@ -88,7 +94,6 @@ def summoner_profile(name, tag):
     nuzlocke_mvp = None 
     nuzlocke_lane_img = "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-fill.png"
     
-    # IMPORTANTE: Definir solo_data por defecto aquí
     solo_data = {
         'matches': [],
         'main_champ_img': "https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/29.png",
@@ -98,15 +103,17 @@ def summoner_profile(name, tag):
     }
 
     if user_db: 
-
+        # Cosméticos
         player_data['profile_bg'] = user_db.profile_bg
         player_data['profile_border'] = user_db.profile_border
+
         # ==========================================
-        # 1. LÓGICA SOLO/DUO
+        # 1. LÓGICA SOLO/DUO (RANKEDS)
         # ==========================================
+        # Se ejecuta para TODOS (Reto-Q y Normales)
         try:
             service.sync_solo_matches(user_db)
-            db_solo_matches = user_db.solo_matches.limit(10).all()
+            db_solo_matches = user_db.solo_matches.order_by(SoloMatch.date.desc()).limit(10).all()
             lanes_played = []
             
             for m in db_solo_matches:
@@ -132,7 +139,7 @@ def summoner_profile(name, tag):
                 solo_data['main_role_name'] = most_common_lane
                 solo_data['main_role_img'] = Config.LANE_ICONS.get(most_common_lane, Config.LANE_ICONS['FILL'])
 
-            # Calcular Main Champ (Desde datos de Riot)
+            # Calcular Main Champ
             if player_data and player_data.get('top_champs'):
                 top1 = player_data['top_champs'][0]
                 solo_data['main_champ_name'] = top1['name']
@@ -141,101 +148,102 @@ def summoner_profile(name, tag):
             print(f"Error procesando SoloQ: {e}")
 
         # ==========================================
-        # 2. LÓGICA NUZLOCKE
+        # 2. LÓGICA NUZLOCKE (FILTRO RETO-Q)
         # ==========================================
-        active_run = NuzlockeRun.query.filter_by(user_id=user_db.id, is_active=True).first()
-        
-        if active_run:
-            champs = active_run.champions.order_by(NuzlockeChampion.position_slot).all()
+        # AQUÍ ESTÁ EL CAMBIO CLAVE: Solo entra si NO es Reto-Q
+        if not user_db.is_retoq:
             
-            nuzlocke_data = {
-                'lane': active_run.lane,
-                'champions': champs,
-                'reward_division': active_run.reward_division,
-                'reward_tier': active_run.reward_tier
-            }
+            active_run = NuzlockeRun.query.filter_by(user_id=user_db.id, is_active=True).first()
             
-            # Subida de Rango/División
-            api_tier = player_data.get('flex_tier', 'UNRANKED')
-            api_rank = player_data.get('flex_rank', '')
-            api_lp = player_data.get('flex_lp', 0)
-
-            curr_t_val = get_tier_value(api_tier)
-            curr_r_val = get_rank_value(api_rank)
-            saved_t_val = get_tier_value(active_run.current_tier)
-            saved_r_val = get_rank_value(active_run.current_rank)
-
-            if curr_t_val > saved_t_val:
-                active_run.reward_tier = True
-                active_run.current_tier = api_tier
-                active_run.current_rank = api_rank
-                active_run.current_lp = api_lp
-                db.session.commit()
-            elif curr_t_val == saved_t_val and curr_r_val > saved_r_val:
-                active_run.reward_division = True
-                active_run.current_rank = api_rank
-                active_run.current_lp = api_lp
-                db.session.commit()
-            elif curr_t_val == saved_t_val and curr_r_val == saved_r_val and api_lp != active_run.current_lp:
-                active_run.current_lp = api_lp
-                db.session.commit()
-
-            # Historial Nuzlocke
-            service.sync_nuzlocke_matches(active_run, puuid)
-            all_db_matches = active_run.matches.filter_by(is_ignored=False).all()
-            
-            dead_names = set()
-            win_counts = {}
-
-            for i, m in enumerate(all_db_matches):
-                if i < 10:
-                    extra = json.loads(m.match_data_json)
-                    nuzlocke_matches.append({
-                        'matchId': m.match_id,
-                        'champion_name': m.champion_name,
-                        'win': m.win,
-                        'kda': m.kda,
-                        'cs': extra.get('cs', 0),
-                        'duration': extra.get('duration', '0m'),
-                        'champion_img': extra.get('img', ''),
-                        'result_text': "VICTORIA" if m.win else "DERROTA",
-                        'date': m.date
-                    })
+            if active_run:
+                champs = active_run.champions.order_by(NuzlockeChampion.position_slot).all()
                 
-                if not m.win: 
-                    dead_names.add(m.champion_name.lower())
-                else:
-                    c_name = m.champion_name
-                    win_counts[c_name] = win_counts.get(c_name, 0) + 1
-
-            # Header Nuzlocke
-            nuzlocke_lane_img = Config.LANE_ICONS.get(active_run.lane, Config.LANE_ICONS['FILL'])
-
-            # Dentro de la ruta summoner_profile en main.py
-            if win_counts:
-                best_champ = max(win_counts, key=win_counts.get)
-                count = win_counts[best_champ]
-                mvp_img = f"https://ddragon.leagueoflegends.com/cdn/{get_service().version}/img/champion/{best_champ}.png"
-                nuzlocke_mvp = { 'name': best_champ, 'wins': count, 'img': mvp_img }
-
-            # Muertes
-            dead_count = 0
-            for champ in nuzlocke_data['champions']:
-                c_name = champ.champion_id.lower()
-                is_dead = False
-                if c_name in dead_names: is_dead = True
-                elif c_name == 'wukong' and 'monkeyking' in dead_names: is_dead = True
-                elif c_name == 'monkeyking' and 'wukong' in dead_names: is_dead = True
+                nuzlocke_data = {
+                    'lane': active_run.lane,
+                    'champions': champs,
+                    'reward_division': active_run.reward_division,
+                    'reward_tier': active_run.reward_tier
+                }
                 
-                if is_dead and champ.deaths_tolerated == 0:
-                    champ.is_alive = False
-                    dead_count += 1
-                else:
-                    if not champ.is_alive: dead_count += 1
-            
-            if dead_count > 0: db.session.commit()
-            if dead_count == 0 and len(champs) > 0: all_alive = True
-            if len(champs) > 0 and dead_count == len(champs): is_game_over = True
+                # --- Actualización de Rango Nuzlocke ---
+                api_tier = player_data.get('flex_tier', 'UNRANKED')
+                api_rank = player_data.get('flex_rank', '')
+                api_lp = player_data.get('flex_lp', 0)
+
+                curr_t_val = get_tier_value(api_tier)
+                curr_r_val = get_rank_value(api_rank)
+                saved_t_val = get_tier_value(active_run.current_tier)
+                saved_r_val = get_rank_value(active_run.current_rank)
+
+                if curr_t_val > saved_t_val:
+                    active_run.reward_tier = True
+                    active_run.current_tier = api_tier
+                    active_run.current_rank = api_rank
+                    active_run.current_lp = api_lp
+                    db.session.commit()
+                elif curr_t_val == saved_t_val and curr_r_val > saved_r_val:
+                    active_run.reward_division = True
+                    active_run.current_rank = api_rank
+                    active_run.current_lp = api_lp
+                    db.session.commit()
+                elif curr_t_val == saved_t_val and curr_r_val == saved_r_val and api_lp != active_run.current_lp:
+                    active_run.current_lp = api_lp
+                    db.session.commit()
+
+                # --- Historial y Estado de Campeones ---
+                service.sync_nuzlocke_matches(active_run, puuid)
+                all_db_matches = active_run.matches.filter_by(is_ignored=False).all()
+                
+                dead_names = set()
+                win_counts = {}
+
+                for i, m in enumerate(all_db_matches):
+                    if i < 10:
+                        extra = json.loads(m.match_data_json)
+                        nuzlocke_matches.append({
+                            'matchId': m.match_id,
+                            'champion_name': m.champion_name,
+                            'win': m.win,
+                            'kda': m.kda,
+                            'cs': extra.get('cs', 0),
+                            'duration': extra.get('duration', '0m'),
+                            'champion_img': extra.get('img', ''),
+                            'result_text': "VICTORIA" if m.win else "DERROTA",
+                            'date': m.date
+                        })
+                    
+                    if not m.win: 
+                        dead_names.add(m.champion_name.lower())
+                    else:
+                        c_name = m.champion_name
+                        win_counts[c_name] = win_counts.get(c_name, 0) + 1
+
+                # MVP y Lane Icon
+                nuzlocke_lane_img = Config.LANE_ICONS.get(active_run.lane, Config.LANE_ICONS['FILL'])
+                if win_counts:
+                    best_champ = max(win_counts, key=win_counts.get)
+                    count = win_counts[best_champ]
+                    mvp_img = f"https://ddragon.leagueoflegends.com/cdn/{get_service().version}/img/champion/{best_champ}.png"
+                    nuzlocke_mvp = { 'name': best_champ, 'wins': count, 'img': mvp_img }
+
+                # Verificar Muertes
+                dead_count = 0
+                for champ in nuzlocke_data['champions']:
+                    c_name = champ.champion_id.lower()
+                    is_dead = False
+                    if c_name in dead_names: is_dead = True
+                    elif c_name == 'wukong' and 'monkeyking' in dead_names: is_dead = True
+                    elif c_name == 'monkeyking' and 'wukong' in dead_names: is_dead = True
+                    
+                    if is_dead and champ.deaths_tolerated == 0:
+                        champ.is_alive = False
+                        dead_count += 1
+                    else:
+                        if not champ.is_alive: dead_count += 1
+                
+                if dead_count > 0: db.session.commit()
+                if dead_count == 0 and len(champs) > 0: all_alive = True
+                if len(champs) > 0 and dead_count == len(champs): is_game_over = True
 
     return render_template('summoner_profile.html', 
                            player=player_data, 
@@ -246,8 +254,8 @@ def summoner_profile(name, tag):
                            all_alive=all_alive,
                            nuzlocke_mvp=nuzlocke_mvp,
                            nuzlocke_lane_img=nuzlocke_lane_img,
-                           # AQUÍ SE PASA LA VARIABLE QUE FALTABA
-                           solo_data=solo_data, is_owner=is_owner)
+                           solo_data=solo_data,
+                           is_owner=is_owner)
 
 # =========================================================
 # RUTAS DE ACCIÓN

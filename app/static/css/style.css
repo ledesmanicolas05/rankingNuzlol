@@ -583,7 +583,6 @@ header h1 {
 .winner-text { color: #c8aa6e; font-weight: 800; }
 
 .player-row {
-    display: flex;
     align-items: center;
     padding: 10px 0;
     border-bottom: 1px solid rgba(255,255,255,0.05);

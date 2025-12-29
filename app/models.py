@@ -26,6 +26,16 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(256)) 
     points = db.Column(db.Integer, default=0) #
 
+    # En app/models.py dentro de class User:
+
+    # --- DATOS DE CLASIFICATORIA (REAL) ---
+    solo_tier = db.Column(db.String(20), default='UNRANKED') # Ej: GOLD
+    solo_rank = db.Column(db.String(5), default='')          # Ej: IV
+    solo_lp = db.Column(db.Integer, default=0)               # Ej: 35
+    
+    # Puntuación oculta para ordenar la tabla (Hierro=0, Challenger=9000...)
+    ladder_score = db.Column(db.Integer, default=0)
+
     # --- CAMPOS RETO-Q ---
     is_retoq = db.Column(db.Boolean, default=False)          # ¿Es participante del reto?
     retoq_banned = db.Column(db.Boolean, default=False)      # ¿Está eliminado del reto?
