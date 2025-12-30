@@ -614,46 +614,35 @@ class RiotService:
             # db.session.rollback() # Recomendado agregar rollback si hay error en transacción
 
 
-def get_ranking_data(self):
-        data = self.get_data_actualizada()
+# --- AQUI ESTABA EL ERROR: TIENE QUE TENER ESPACIO A LA IZQUIERDA ---
+    def get_ranking_data(self):
+        data = self.get_data_actualizada()  
         
-        # 1. CREAMOS UNA LISTA NUEVA VACÍA PARA GUARDAR SOLO LOS VÁLIDOS
-        filtered_data = []
+        filtered_data = [] 
 
-        # Definimos el mapeo una sola vez
         OPGG_MAP = {
-            'TOP': 'top', 
-            'JUNGLE': 'jungle', 
-            'MID': 'mid', 
-            'MIDDLE': 'mid', 
-            'BOTTOM': 'adc', 
-            'SUPPORT': 'support'
+            'TOP': 'top', 'JUNGLE': 'jungle', 'MID': 'mid', 
+            'MIDDLE': 'mid', 'BOTTOM': 'adc', 'SUPPORT': 'support'
         }
     
         for player in data:
+            # Buscamos al usuario en DB
             user_db = User.query.filter_by(riot_name=player['nombre_corto'], riot_tag=player['tag']).first()
             
-            # 2. AQUÍ ESTÁ EL FILTRO: SI ES RETO-Q, LO SALTAMOS
+            # FILTRO RETO-Q
             if user_db and user_db.is_retoq:
-                continue  # 'continue' salta al siguiente ciclo y NO ejecuta lo de abajo
-            
-            # Estructura base por defecto
+                continue 
+
+            # Estructura base
             nuz_stats = {
-                'active': False, 
-                'wins': 0, 
-                'status': 'Inactivo', 
-                'mvp_img': None, 
-                'mvp_name': '---', 
-                'lane_img': None, 
-                'lane_name': 'jungle', 
-                'team': []
+                'active': False, 'wins': 0, 'status': 'Inactivo', 
+                'mvp_img': None, 'mvp_name': '---', 
+                'lane_img': None, 'lane_name': 'jungle', 'team': []
             }
     
             if user_db:
-                # ... (TODA TU LÓGICA DE NUZLOCKE SE QUEDA IGUAL) ...
                 run = NuzlockeRun.query.filter_by(user_id=user_db.id).order_by(NuzlockeRun.id.desc()).first()
                 if run:
-                    # ... (Tu código existente) ...
                     nuz_stats['active'] = True
                     nuz_stats['status'] = 'VIVO' if run.is_active else 'MUERTO'
                     nuz_stats['lane_img'] = Config.LANE_ICONS.get(run.lane, Config.LANE_ICONS['FILL'])
@@ -690,26 +679,23 @@ def get_ranking_data(self):
                         nuz_stats['mvp_img'] = f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/profileicon/29.png"
     
             player['nuzlocke'] = nuz_stats
-            
-            # 3. AGREGAMOS EL JUGADOR PROCESADO A LA LISTA FILTRADA
             filtered_data.append(player)
             
-        # 4. DEVOLVEMOS LA LISTA FILTRADA EN LUGAR DE LA ORIGINAL
         return filtered_data
     
-def update_league_data(self, puuid):
-    """Nueva función para traer solo datos de liga actualizados"""
-    try:
-        r = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/league/v4/entries/by-puuid/{puuid}", headers=self.headers)
-        if r.status_code == 200:
-            datos = r.json()
-            # Buscamos en Flex primero
-            rank = next((i for i in datos if i["queueType"] == "RANKED_FLEX_SR"), None)
-            
-            if rank:
-                return {
-                    'tier': rank['tier'], 'rank': rank['rank'],
-                    'lp': rank['leaguePoints']
-                }
-    except: pass
-    return {}
+    def update_league_data(self, puuid):
+        """Nueva función para traer solo datos de liga actualizados"""
+        try:
+            r = requests.get(f"https://{Config.REGION_V4}.api.riotgames.com/lol/league/v4/entries/by-puuid/{puuid}", headers=self.headers)
+            if r.status_code == 200:
+                datos = r.json()
+                # Buscamos en Flex primero
+                rank = next((i for i in datos if i["queueType"] == "RANKED_FLEX_SR"), None)
+                
+                if rank:
+                    return {
+                        'tier': rank['tier'], 'rank': rank['rank'],
+                        'lp': rank['leaguePoints']
+                    }
+        except: pass
+        return {}
