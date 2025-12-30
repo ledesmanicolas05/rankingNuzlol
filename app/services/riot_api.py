@@ -614,10 +614,13 @@ class RiotService:
             # db.session.rollback() # Recomendado agregar rollback si hay error en transacción
 
 
-    def get_ranking_data(self):
+def get_ranking_data(self):
         data = self.get_data_actualizada()
         
-        # 1. Definimos el mapeo una sola vez afuera del bucle para ahorrar recursos
+        # 1. CREAMOS UNA LISTA NUEVA VACÍA PARA GUARDAR SOLO LOS VÁLIDOS
+        filtered_data = []
+
+        # Definimos el mapeo una sola vez
         OPGG_MAP = {
             'TOP': 'top', 
             'JUNGLE': 'jungle', 
@@ -629,6 +632,10 @@ class RiotService:
     
         for player in data:
             user_db = User.query.filter_by(riot_name=player['nombre_corto'], riot_tag=player['tag']).first()
+            
+            # 2. AQUÍ ESTÁ EL FILTRO: SI ES RETO-Q, LO SALTAMOS
+            if user_db and user_db.is_retoq:
+                continue  # 'continue' salta al siguiente ciclo y NO ejecuta lo de abajo
             
             # Estructura base por defecto
             nuz_stats = {
@@ -643,19 +650,18 @@ class RiotService:
             }
     
             if user_db:
+                # ... (TODA TU LÓGICA DE NUZLOCKE SE QUEDA IGUAL) ...
                 run = NuzlockeRun.query.filter_by(user_id=user_db.id).order_by(NuzlockeRun.id.desc()).first()
                 if run:
+                    # ... (Tu código existente) ...
                     nuz_stats['active'] = True
                     nuz_stats['status'] = 'VIVO' if run.is_active else 'MUERTO'
                     nuz_stats['lane_img'] = Config.LANE_ICONS.get(run.lane, Config.LANE_ICONS['FILL'])
                     
-                    # 2. Asignamos el nombre de la línea para la URL
                     current_lane = run.lane.upper() if run.lane else 'JUNGLE'
                     nuz_stats['lane_name'] = OPGG_MAP.get(current_lane, 'jungle')
     
                     for champ in run.champions.order_by(NuzlockeChampion.position_slot):
-                        # 3. NORMALIZACIÓN DEL NOMBRE (Importante para OP.GG)
-                        # Quitamos espacios y símbolos (Kai'Sa -> kaisa), y arreglamos a Wukong
                         raw_name = champ.champion_id.lower().replace("'", "").replace(" ", "").replace(".", "")
                         if raw_name == 'monkeyking': raw_name = 'wukong'
     
@@ -665,11 +671,9 @@ class RiotService:
                             'name': champ.champion_id, 
                             'img': img, 
                             'is_alive': champ.is_alive,
-                            # Generamos la URL completa aquí
                             'opgg_url': f"https://www.op.gg/champions/{raw_name}/build/{nuz_stats['lane_name']}"
                         })
     
-                    # --- Lógica de Victorias y MVP (Se mantiene igual) ---
                     wins = NuzlockeMatch.query.filter_by(run_id=run.id, win=True, is_ignored=False).count()
                     nuz_stats['wins'] = wins
     
@@ -687,7 +691,11 @@ class RiotService:
     
             player['nuzlocke'] = nuz_stats
             
-        return data
+            # 3. AGREGAMOS EL JUGADOR PROCESADO A LA LISTA FILTRADA
+            filtered_data.append(player)
+            
+        # 4. DEVOLVEMOS LA LISTA FILTRADA EN LUGAR DE LA ORIGINAL
+        return filtered_data
     
 def update_league_data(self, puuid):
     """Nueva función para traer solo datos de liga actualizados"""

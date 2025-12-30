@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 
-{% block title %}Perfil {{ player.nombre_corto }} - Nuzlol{% endblock %}
+{% block title %}Perfil {{ player.nombre_corto }} - {{ 'RetoQ' if is_retoq else 'Nuzlol' }}{% endblock %}
 
 {% block content %}
 
 <style>
+    /* ... TUS ESTILOS CSS (SIN CAMBIOS) ... */
+    /* ... Modales, Toasts, Slot Machine, etc ... */
+    
     /* --- Modales y General --- */
     .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); display: none; justify-content: center; align-items: center; z-index: 10000; backdrop-filter: blur(5px); }
     .modal-lol-container { background: #0f1216; border: 2px solid #c8aa6e; width: 90%; max-width: 800px; max-height: 85vh; display: flex; flex-direction: column; border-radius: 8px; box-shadow: 0 0 30px rgba(200, 170, 110, 0.2); }
@@ -29,24 +32,12 @@
     .btn-lol-cancel { background: transparent; border: 1px solid #555; color: #888; padding: 8px 20px; cursor: pointer; transition: 0.2s; }
     .btn-lol-cancel:hover { border-color: #aaa; color: #ccc; }
 
-    /* --- ANIMACIÓN SLOT MACHINE (NUEVO) --- */
-    .slot-wrapper {
-        position: relative;
-        overflow: hidden;
-        height: 100%; width: 100%;
-    }
-    .slot-item {
-        width: 100%; height: 100%;
-        object-fit: cover;
-        transition: transform 0.4s cubic-bezier(0.45, 0.05, 0.55, 0.95), filter 0.2s;
-    }
-    /* Sale hacia arriba */
+    /* --- ANIMACIÓN SLOT MACHINE --- */
+    .slot-wrapper { position: relative; overflow: hidden; height: 100%; width: 100%; }
+    .slot-item { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s cubic-bezier(0.45, 0.05, 0.55, 0.95), filter 0.2s; }
     .slot-spin-out { transform: translateY(-100%); filter: blur(4px); }
-    /* Prepara entrada desde abajo */
     .slot-pre-enter { transform: translateY(100%); filter: blur(4px); }
-    /* Entra a su lugar */
     .slot-spin-in { transform: translateY(0); filter: none; }
-    
     .text-fade { transition: opacity 0.2s; }
     .faded-out { opacity: 0; }
 </style>
@@ -73,12 +64,16 @@
         {% if nuzlocke or solo_data %}
             <div class="hero-img-wrapper" style="width: 80px; height: 80px; overflow: hidden;">
                 <img id="header-left-img" class="slot-item" 
-                     src="{{ nuzlocke_mvp.img if nuzlocke_mvp else 'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/29.png' }}" 
+                     src="{{ solo_data.main_champ_img if is_retoq else (nuzlocke_mvp.img if nuzlocke_mvp else 'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/29.png') }}" 
                      alt="Left Icon">
             </div>
             <div class="hero-text">
-                <span id="header-left-title" class="hero-title text-fade">{{ nuzlocke_mvp.name if nuzlocke_mvp else '---' }}</span>
-                <span id="header-left-sub" class="hero-subtitle text-fade">{{ nuzlocke_mvp.wins ~ ' Victorias' if nuzlocke_mvp else 'Sin victorias' }}</span> 
+                <span id="header-left-title" class="hero-title text-fade">
+                    {{ solo_data.main_champ_name if is_retoq else (nuzlocke_mvp.name if nuzlocke_mvp else '---') }}
+                </span>
+                <span id="header-left-sub" class="hero-subtitle text-fade">
+                    {{ 'Mejor Maestría' if is_retoq else (nuzlocke_mvp.wins ~ ' Victorias' if nuzlocke_mvp else 'Sin victorias') }}
+                </span> 
             </div>
         {% endif %}
     </div>
@@ -88,23 +83,28 @@
             {% if player.profile_border and player.profile_border != 'none' %}
                 <img src="/static/img/borders/{{ player.profile_border }}" class="summoner-border-overlay">
             {% endif %}
-            
             <img src="{{ player.icon }}" alt="Icono" class="profile-icon-large">
         </div>
-        
         <h1 class="profile-name">
             {{ player.nombre_corto }} <span class="profile-tag">#{{ player.tag }}</span>
         </h1>
+        {% if is_retoq %}
+            <div style="margin-top: 10px; color: #c8aa6e; font-weight: bold; letter-spacing: 2px; font-size: 0.9em;">JUGADOR RETOQ</div>
+        {% endif %}
     </div>
 
     <div class="hero-side right-side">
         {% if nuzlocke or solo_data %}
             <div class="hero-img-wrapper square" style="overflow: hidden;">
-                <img id="header-right-img" class="slot-item" src="{{ nuzlocke_lane_img }}" alt="Lane">
+                <img id="header-right-img" class="slot-item" 
+                     src="{{ solo_data.main_role_img if is_retoq else nuzlocke_lane_img }}" 
+                     alt="Lane">
             </div>
             <div class="hero-text">
-                <span id="header-right-title" class="hero-title text-fade">Rol Nuzlol</span>
-                <span id="header-right-sub" class="hero-subtitle text-fade">{{ nuzlocke.lane if nuzlocke else '---' }}</span>
+                <span id="header-right-title" class="hero-title text-fade">{{ 'Rol SoloQ' if is_retoq else 'Rol Nuzlol' }}</span>
+                <span id="header-right-sub" class="hero-subtitle text-fade">
+                    {{ solo_data.main_role_name if is_retoq else (nuzlocke.lane if nuzlocke else '---') }}
+                </span>
             </div>
         {% endif %}
     </div>
@@ -112,22 +112,30 @@
 
 <div class="profile-tabs-section">
     <div class="tabs-buttons">
-        <button class="tab-btn" onclick="switchMode(0)">FLEX</button>
-        <button class="tab-btn active" onclick="switchMode(1)">NUZLOL</button>
-        <button class="tab-btn" onclick="switchMode(2)">SOLO</button>
+        {% if not is_retoq %}
+            <button class="tab-btn" onclick="switchMode(0)">FLEX</button>
+            <button class="tab-btn active" onclick="switchMode(1)">NUZLOL</button>
+        {% endif %}
+        
+        <button class="tab-btn {% if is_retoq %}active{% endif %}" onclick="switchMode(2)">
+            {{ 'HISTORIAL RETOQ' if is_retoq else 'SOLO' }}
+        </button>
     </div>
     <div class="tabs-line"></div>
 </div>
 
 <div class="tab-content-container">
 
+    {% if not is_retoq %}
     <div id="tab-0" class="tab-pane" style="display: none;">
         <div class="empty-state-box">
             <h3>Historial Flex</h3>
             <p>Próximamente disponible.</p>
         </div>
     </div>
+    {% endif %}
 
+    {% if not is_retoq %}
     <div id="tab-1" class="tab-pane active">
         {% if nuzlocke %}
             <div class="active-nuzlol-container" style="text-align: center; margin-top: 30px;">
@@ -136,7 +144,6 @@
                     <div class="game-over-panel">
                         <h1 class="title-defeat">NUZLOCKE FALLIDO</h1>
                         <p class="text-defeat-desc">Todos tus campeones han caído.</p>
-                        {# Solo el dueño puede reiniciar el desafío #}
                         {% if is_owner %}
                             <button class="btn-restart" onclick="resetNuzlocke()">REINICIAR</button>
                         {% endif %}
@@ -144,14 +151,12 @@
                 {% else %}
                     <div style="margin-bottom: 20px;">
                         <h2 style="color: #c8aa6e; letter-spacing: 2px;">DESAFÍO EN CURSO</h2>
-
                         {% if is_owner %}
                             {% if nuzlocke.reward_division %}
                                 <div class="revive-banner" style="border-color: #4c9eff; color: #4c9eff; background: rgba(76, 158, 255, 0.1);" onclick="openRoulette()">
                                     🎲 ¡SUBISTE DE DIVISIÓN! TIRA LA RULETA (CLICK AQUÍ) 🎲
                                 </div>
                             {% endif %}
-
                             {% if nuzlocke.reward_tier %}
                                 <div class="revive-banner" onclick="handleTierReward()">
                                     {% if all_alive %}
@@ -162,7 +167,6 @@
                                 </div>
                             {% endif %}
                         {% endif %}
-
                         <div class="lane-badge">
                             <span class="text-muted-gold">LÍNEA:</span> 
                             <span class="text-white-bold">{{ nuzlocke.lane }}</span>
@@ -170,24 +174,19 @@
                     </div>
                 {% endif %}
             
-            {# ... resto del código (champions grid, etc) ... #}
-
                 <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 20px;">
                     {% if nuzlocke %}
-                        {# Mapeo de nombres para que la URL de OP.GG sea correcta #}
                         {% set opgg_lanes = {'TOP': 'top', 'JUNGLE': 'jungle', 'MID': 'mid', 'MIDDLE': 'mid', 'BOTTOM': 'adc', 'SUPPORT': 'support'} %}
                         {% set lane_url = opgg_lanes.get(nuzlocke.lane.upper(), 'jungle') %}
-                
+                        
                         {% for champ in nuzlocke.champions %}
                         <div style="display: flex; flex-direction: column; align-items: center; width: 90px;">
                             <div class="champ-frame {{ 'status-alive' if champ.is_alive else 'status-dead' }}">
-                                
                                 <a href="https://www.op.gg/champions/{{ champ.champion_id.lower() }}/build/{{ lane_url }}" target="_blank">
                                     <img src="https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/{{ champ.champion_id }}.png" 
                                          class="{{ '' if champ.is_alive else 'img-dead' }}" 
                                          style="cursor: pointer;">
                                 </a>
-                            
                             </div>
                             <p style="color: #f0e6d2; margin-top: 8px; font-weight: bold; font-size: 0.9em;">{{ champ.champion_id }}</p>
                         </div>
@@ -195,42 +194,36 @@
                     {% endif %}
                 </div>
 
-                    {% if nuzlocke.reward_tier and all_alive and not is_game_over %}
-                    <div class="add-slot-container" onclick="openManualRecruit()">
-                        <div class="add-slot-circle"><span class="add-slot-text">+</span></div>
-                        <p style="color: #2deb90; margin-top: 8px; font-weight: bold; font-size: 0.8em; text-align: center;">RECLUTAR</p>
-                    </div>
-                    {% endif %}
+                {% if nuzlocke.reward_tier and all_alive and not is_game_over %}
+                <div class="add-slot-container" onclick="openManualRecruit()">
+                    <div class="add-slot-circle"><span class="add-slot-text">+</span></div>
+                    <p style="color: #2deb90; margin-top: 8px; font-weight: bold; font-size: 0.8em; text-align: center;">RECLUTAR</p>
                 </div>
+                {% endif %}
 
-                
-                <div class="nuzlol-history-section"  style="max-width: 800px; margin: 40px auto 0 auto; text-align: left;">
+                <div class="nuzlol-history-section" style="max-width: 800px; margin: 40px auto 0 auto; text-align: left;">
                     <div style="border-bottom: 1px solid #c8aa6e; margin-bottom: 20px; padding-bottom: 10px;">
                         <h3 style="color: #f0e6d2; font-family: sans-serif; text-transform: uppercase; margin: 0;">Historial Flex (Nómina Activa)</h3>
                     </div>
-                    
                     <div id="match-list-container" class="match-list" style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px;">
                         {% if nuzlocke_matches %}
                             {% for match in nuzlocke_matches %}
                                 {% include 'partials/match_card.html' %}
                             {% endfor %}
                         {% else %}
-                            <div style="text-align: center; padding: 30px; background: rgba(20, 20, 30, 0.6); border: 1px dashed #555; color: #a09b8c; border-radius: 8px;">
-                                <p>No se encontraron partidas recientes en Flex con estos campeones.</p>
-                            </div>
+                            <div class="empty-msg">No se encontraron partidas recientes en Flex.</div>
                         {% endif %}
                     </div>
-                
                     {% if nuzlocke_matches|length >= 10 %}
                     <div style="text-align: center; margin-top: 20px;">
-                        <button id="btn-load-more" onclick="loadMoreHistory()" style="background: transparent; border: 1px solid #c8aa6e; color: #c8aa6e; padding: 8px 20px; cursor: pointer; transition: 0.3s; font-weight: bold;">▼ VER MÁS ANTIGUAS</button>
+                        <button id="btn-load-more" onclick="loadMoreHistory()" class="btn-load-more">▼ VER MÁS ANTIGUAS</button>
                     </div>
                     {% endif %}
                 </div>
             </div>
 
         {% else %}
-        {% if is_owner %}
+            {% if is_owner %}
             <div id="nuzlol-setup-container" class="nuzlol-setup" style="text-align: center; margin-top: 20px;">
                 <h3 style="color: #f0e6d2;">Iniciar Desafío Nuzlol</h3>
                 <div class="lane-selector" style="margin: 20px 0;">
@@ -255,14 +248,15 @@
                 </div>
                 <button id="btn-start-nuzlol" class="btn-nuzlol" onclick="saveNuzlol()" disabled style="background: #c8aa6e; color: #0f1216; padding: 10px 20px; border: none; font-weight: bold; cursor: pointer; opacity: 0.5;">FALTAN 6 CAMPEONES</button>
             </div>
-        {% endif %}
+            {% endif %}
         {% endif %}
     </div>
-
-    <div id="tab-2" class="tab-pane" style="display: none;">
+    {% endif %} <div id="tab-2" class="tab-pane {{ 'active' if is_retoq else '' }}">
         <div class="nuzlol-history-section" style="max-width: 800px; margin: 40px auto 0 auto; text-align: left;">
             <div style="border-bottom: 1px solid #c8aa6e; margin-bottom: 20px; padding-bottom: 10px;">
-                <h3 style="color: #f0e6d2; font-family: sans-serif; text-transform: uppercase; margin: 0;">Historial Solo/Duo</h3>
+                <h3 style="color: #f0e6d2; font-family: sans-serif; text-transform: uppercase; margin: 0;">
+                    {{ 'Historial RetoQ' if is_retoq else 'Historial Solo/Duo' }}
+                </h3>
             </div>
             
             <div class="match-list" style="display: flex; flex-direction: column; gap: 10px;">
@@ -272,7 +266,7 @@
                     {% endfor %}
                 {% else %}
                     <div style="text-align: center; padding: 30px; background: rgba(20, 20, 30, 0.6); border: 1px dashed #555; color: #a09b8c; border-radius: 8px;">
-                        <p>No se encontraron partidas recientes de Solo/Duo.</p>
+                        <p>No se encontraron partidas recientes.</p>
                     </div>
                 {% endif %}
             </div>
@@ -313,86 +307,113 @@
     </div>
 </div>
 
+<div id="roulette-modal" class="roulette-overlay">
+    <div class="roulette-title">RULETA DE DIVISIÓN</div>
+    <div class="roulette-container"><div class="roulette-pointer-top"></div><div class="roulette-track" id="roulette-track"></div><div class="roulette-pointer-bottom"></div></div>
+    <div class="roulette-actions">
+        <button id="btn-spin" class="btn-roulette btn-start" onclick="spinRoulette()">GIRAR</button>
+        <button id="btn-add" class="btn-roulette btn-add" onclick="confirmRouletteAdd()">AÑADIR</button>
+        <button id="btn-roll" class="btn-roulette btn-roll" onclick="startGamble()">ROLL?</button>
+    </div>
+</div>
+
+<div id="champ-modal" class="modal-overlay">
+    <div class="modal-lol-container">
+        <div class="modal-header"><h4 id="modal-title">SELECCIONA CAMPEÓN</h4><span class="close-btn" onclick="closeModal()">&times;</span></div>
+        <div class="search-container"><input type="text" id="champ-search-input" class="search-input-modal" placeholder="Buscar..." onkeyup="filterChampions()"></div>
+        <div id="champion-grid-scroll-area" class="scroll-area-modal"><div id="champion-grid" class="lol-champion-grid"></div></div>
+    </div>
+</div>
+
+<div id="toast-container"></div>
+
+<div id="confirm-modal" class="modal-overlay" style="z-index: 30000;">
+    <div class="modal-lol-container" style="width: 400px; min-height: auto;">
+        <div class="modal-header"><h4 id="confirm-title" style="margin:0; color:#c8aa6e;">CONFIRMACIÓN</h4></div>
+        <div class="confirm-content">
+            <p id="confirm-message" style="color: #f0e6d2; font-size: 1.1em;">¿Estás seguro?</p>
+            <div class="confirm-btns">
+                <button id="btn-confirm-yes" class="btn-lol-confirm">ACEPTAR</button>
+                <button id="btn-confirm-no" class="btn-lol-cancel" onclick="closeConfirm()">CANCELAR</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
+    // ... Variables Globales ...
     var currentSlot = 0;
     var selectedChamps = new Set(); 
     var globalChampionData = []; 
     var mode = "SETUP"; 
     var ddragonVersion = "15.24.1"; 
-    
-    // Variables Ruleta
     var rouletteItems = [];
     var winnerData = null;
     var winnerIndex = 0;
-
     var areAllAlive = "{{ 'true' if all_alive else 'false' }}" === "true";
+    var isRetoQ = "{{ 'true' if is_retoq else 'false' }}" === "true"; // Nueva variable JS
 
-    // --- NUEVO SISTEMA DE NOTIFICACIONES (TOASTS) ---
+    // ... Funciones de Toast y Confirm (SIN CAMBIOS) ...
     function showToast(msg, type='warning') {
         const container = document.getElementById('toast-container');
         const toast = document.createElement('div');
         toast.className = `lol-toast ${type}`;
-        let icon = '⚠️';
-        if(type==='success') icon = '✅';
-        if(type==='error') icon = '❌';
+        let icon = '⚠️'; if(type==='success') icon = '✅'; if(type==='error') icon = '❌';
         toast.innerHTML = `<span>${icon}</span> <span>${msg}</span>`;
         container.appendChild(toast);
         requestAnimationFrame(() => toast.classList.add('show'));
         setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3000);
     }
 
-    // --- NUEVO SISTEMA DE CONFIRMACIÓN (CALLBACK) ---
     let onConfirmCallback = null;
     function showConfirm(msg, callback) {
         document.getElementById('confirm-message').innerText = msg;
         document.getElementById('confirm-modal').style.display = 'flex';
         onConfirmCallback = callback;
     }
-    function closeConfirm() {
-        document.getElementById('confirm-modal').style.display = 'none';
-        onConfirmCallback = null;
-    }
-    document.getElementById('btn-confirm-yes').onclick = function() {
-        if (onConfirmCallback) onConfirmCallback();
-        closeConfirm();
-    };
+    function closeConfirm() { document.getElementById('confirm-modal').style.display = 'none'; onConfirmCallback = null; }
+    document.getElementById('btn-confirm-yes').onclick = function() { if (onConfirmCallback) onConfirmCallback(); closeConfirm(); };
 
+    // --- INICIALIZACIÓN ---
     document.addEventListener('DOMContentLoaded', function() {
-            fetch("https://ddragon.leagueoflegends.com/cdn/" + ddragonVersion + "/data/es_ES/champion.json")
-                .then(res => res.json())
-                .then(data => {
-                    globalChampionData = Object.values(data.data);
-                    globalChampionData.sort((a, b) => a.name.localeCompare(b.name));
-                });
+        fetch("https://ddragon.leagueoflegends.com/cdn/" + ddragonVersion + "/data/es_ES/champion.json")
+            .then(res => res.json())
+            .then(data => {
+                globalChampionData = Object.values(data.data);
+                globalChampionData.sort((a, b) => a.name.localeCompare(b.name));
+            });
+        
+        // AQUÍ ESTÁ LA LÓGICA IMPORTANTE
+        // Si es RetoQ, forzamos el modo 2 (SoloQ) directamente.
+        // Si no, vamos al modo 1 (Nuzlol) como siempre.
+        if (isRetoQ) {
+            switchMode(2); 
+        } else {
             switchMode(1);
-        });    
+        }
+    });    
 
     // --- ANIMACIÓN SLOT (HEADER) ---
+    // (SIN CAMBIOS)
     function animateSlot(prefix, newImgSrc, newTitle, newSub) {
         var img = document.getElementById(prefix + '-img');
         var title = document.getElementById(prefix + '-title');
         var sub = document.getElementById(prefix + '-sub');
         if (!img || !title) return;
 
-        // 1. Salida (Hacia arriba)
         img.classList.remove('slot-spin-in');
         img.classList.add('slot-spin-out');
         title.classList.add('faded-out');
         sub.classList.add('faded-out');
 
         setTimeout(() => {
-            // 2. Cambio de datos
             img.src = newImgSrc;
             title.innerText = newTitle;
             sub.innerText = newSub;
-
-            // 3. Preparar entrada (teletransportar abajo)
             img.classList.remove('slot-spin-out');
             img.classList.add('slot-pre-enter');
-
             requestAnimationFrame(() => {
                 setTimeout(() => {
-                    // 4. Entrada (Hacia su lugar)
                     img.classList.remove('slot-pre-enter');
                     img.classList.add('slot-spin-in');
                     title.classList.remove('faded-out');
@@ -402,15 +423,24 @@
         }, 300); 
     }
 
-    // --- SWITCH MODE (CON ANIMACIÓN) ---
+    // --- SWITCH MODE ---
     function switchMode(index) {
+        // En modo RetoQ, impedimos cambiar a tabs que no sean el 2
+        if (isRetoQ && index !== 2) return;
+
         document.querySelectorAll('.tab-btn').forEach((btn, i) => {
-            if (i === index) btn.classList.add('active'); else btn.classList.remove('active');
+            // Ajuste de índices: Flex(0), Nuzlol(1), Solo(2)
+            // Si es RetoQ, solo hay un botón visible, así que lo marcamos activo.
+            if (isRetoQ) {
+                 btn.classList.add('active');
+            } else {
+                 if (i === index) btn.classList.add('active'); else btn.classList.remove('active');
+            }
         });
+
         document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
         document.getElementById('tab-' + index).style.display = 'block';
 
-        // Disparar animación solo si cambiamos entre Nuzlocke(1) y SoloQ(2)
         var headerLeftImg = document.getElementById('header-left-img');
         if (!headerLeftImg) return; 
 
@@ -424,7 +454,7 @@
                 rightTitle: document.getElementById('data-nuz-role-title').value,
                 rightSub: document.getElementById('data-nuz-role-sub').value
             };
-        } else if (index === 2) { // MODO SOLO/DUO
+        } else if (index === 2) { // MODO SOLO/DUO (O RETOQ)
             targetData = {
                 leftImg: document.getElementById('data-solo-mvp-img').value,
                 leftTitle: document.getElementById('data-solo-mvp-name').value,

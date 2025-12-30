@@ -32,11 +32,23 @@ def get_rank_value(rank):
 @main_bp.route('/')
 def home():
     if current_user.is_authenticated and current_user.is_retoq:
-        # Lógica para mostrar la tabla Reto-Q
-        # Filtramos solo usuarios Reto-Q, ordenados por Tier/LP (necesitarás lógica de ordenamiento)
+        # 1. Traemos los usuarios de la DB
         challengers = User.query.filter_by(is_retoq=True).all()
         
-        # Renderizamos un template especial o pasamos flag
+        # --- NUEVO CÓDIGO: INYECTAR ICONOS ---
+        service = get_service()
+        for player in challengers:
+            # Definimos el icono por defecto primero
+            player.icon = "https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/29.png"
+            
+            # Construimos la clave para buscar en memoria
+            key = f"{player.riot_name}-{player.riot_tag}"
+            
+            # Si el usuario ya fue visitado y está en memoria, usamos su icono real
+            if key in service.memory:
+                player.icon = service.memory[key]['data'].get('icon', player.icon)
+        # --------------------------------------
+        
         return render_template('retoq_home.html', challengers=challengers)
         
     return render_template('index.html')
@@ -255,6 +267,7 @@ def summoner_profile(name, tag):
                            nuzlocke_mvp=nuzlocke_mvp,
                            nuzlocke_lane_img=nuzlocke_lane_img,
                            solo_data=solo_data,
+                           is_retoq=(user_db.is_retoq if user_db else False),
                            is_owner=is_owner)
 
 # =========================================================
