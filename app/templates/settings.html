@@ -159,18 +159,6 @@
     </div>
 </div>
 
-<style>
-    /* Estilos nuevos para la cuadrícula de cosméticos */
-    .cosmetic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px; padding: 20px 40px; }
-    .cosmetic-item { background: rgba(30, 35, 40, 0.5); border: 2px solid #3c3c41; padding: 5px; cursor: pointer; transition: 0.2s; text-align: center; }
-    .cosmetic-item img { width: 100%; height: 80px; object-fit: cover; border: 1px solid #1e2328; }
-    .cosmetic-item span { display: block; color: #a09b8c; font-size: 0.75rem; margin-top: 5px; text-transform: uppercase; letter-spacing: 1px; }
-    .cosmetic-item:hover { border-color: #f0e6d2; background: rgba(200, 170, 110, 0.05); }
-    .cosmetic-item.active { border-color: #c8aa6e; box-shadow: 0 0 15px rgba(200, 170, 110, 0.2); background: rgba(200, 170, 110, 0.1); }
-    .border-empty { height: 80px; display: flex; align-items: center; justify-content: center; color: #444; font-weight: bold; }
-    .border-grid .cosmetic-item img { object-fit: contain; }
-</style>
-
 <script>
     // Configuración inicial de selección
     let selectedSettings = {
