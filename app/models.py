@@ -28,10 +28,21 @@ class User(UserMixin, db.Model):
 
     # En app/models.py dentro de class User:
 
-    # --- DATOS DE CLASIFICATORIA (REAL) ---
-    solo_tier = db.Column(db.String(20), default='UNRANKED') # Ej: GOLD
-    solo_rank = db.Column(db.String(5), default='')          # Ej: IV
-    solo_lp = db.Column(db.Integer, default=0)               # Ej: 35
+   # --- DATOS DE CLASIFICATORIA ACTUALES (LA FOTO DE HOY) ---
+    solo_tier = db.Column(db.String(20), default='UNRANKED')
+    solo_rank = db.Column(db.String(5), default='')
+    solo_lp = db.Column(db.Integer, default=0)
+    ladder_score = db.Column(db.Integer, default=0) # Puntaje absoluto HOY
+    
+    # ¡AGREGA ESTOS DOS! (Necesarios para contar partidas totales)
+    solo_wins = db.Column(db.Integer, default=0)
+    solo_losses = db.Column(db.Integer, default=0)
+
+    # --- DATOS INICIALES (LA FOTO DEL DÍA 1) ---
+    # Sirven para la fórmula: Actual - Inicial = Progreso
+    initial_ladder_score = db.Column(db.Integer, default=0)
+    initial_wins = db.Column(db.Integer, default=0)
+    initial_losses = db.Column(db.Integer, default=0)
     
     # Puntuación oculta para ordenar la tabla (Hierro=0, Challenger=9000...)
     ladder_score = db.Column(db.Integer, default=0)

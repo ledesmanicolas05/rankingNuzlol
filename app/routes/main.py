@@ -32,22 +32,36 @@ def get_rank_value(rank):
 @main_bp.route('/')
 def home():
     if current_user.is_authenticated and current_user.is_retoq:
-        # 1. Traemos los usuarios de la DB
+        # 1. Traemos los usuarios
         challengers = User.query.filter_by(is_retoq=True).all()
         
-        # --- NUEVO CÓDIGO: INYECTAR ICONOS ---
         service = get_service()
+        
+        # 2. Inyectamos iconos (Tu código de antes, mantenlo igual)
         for player in challengers:
-            # Definimos el icono por defecto primero
             player.icon = "https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/29.png"
-            
-            # Construimos la clave para buscar en memoria
             key = f"{player.riot_name}-{player.riot_tag}"
-            
-            # Si el usuario ya fue visitado y está en memoria, usamos su icono real
             if key in service.memory:
                 player.icon = service.memory[key]['data'].get('icon', player.icon)
-        # --------------------------------------
+
+        # 3. LÓGICA DE ORDENAMIENTO (AQUÍ ESTÁ LA MAGIA)
+        def sort_key(u):
+            # A. Calcular PL Ganados (Actual - Inicial)
+            # Usamos 'or 0' por si algún campo es None en la DB vieja
+            lp_gained = (u.ladder_score or 0) - (u.initial_ladder_score or 0)
+            
+            # B. Calcular Partidas Jugadas en el Reto (Total Actuales - Total Iniciales)
+            games_now = (u.solo_wins or 0) + (u.solo_losses or 0)
+            games_init = (u.initial_wins or 0) + (u.initial_losses or 0)
+            games_played = games_now - games_init
+            
+            # Devolvemos tupla:
+            # -lp_gained (Negativo para que Python ordene de Mayor a Menor)
+            # games_played (Positivo para que ordene de Menor a Mayor -> menos es mejor)
+            return (-lp_gained, games_played)
+
+        # Ordenamos la lista en su lugar antes de enviarla
+        challengers.sort(key=sort_key)
         
         return render_template('retoq_home.html', challengers=challengers)
         

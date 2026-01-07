@@ -17,18 +17,25 @@
     <div class="ranking-panel">
         <table class="retoq-table">
             <colgroup>
-                <col style="width: 8%;">  <col style="width: 42%;"> <col style="width: 30%;"> <col style="width: 20%;"> </colgroup>
+                <col style="width: 8%;">  <col style="width: 42%;"> <col style="width: 30%;"> <col style="width: 20%;"> 
+            </colgroup>
 
             <thead>
                 <tr>
                     <th class="col-center">#</th>
-                    <th class="col-left">GLADIADOR</th> <th class="col-center">PROGRESO SEMANAL</th>
+                    <th class="col-left">GLADIADOR</th> 
+                    <th class="col-center">RENDIMIENTO</th>
                     <th class="col-center">ESTADO</th>
                 </tr>
             </thead>
 
             <tbody>
-                {% for player in challengers|sort(attribute='ladder_score', reverse=True) %}
+                {% for player in challengers %}
+                
+                {% set pl_ganados = (player.ladder_score or 0) - (player.initial_ladder_score or 0) %}
+                {% set games_played = ((player.solo_wins or 0) + (player.solo_losses or 0)) - ((player.initial_wins or 0) + (player.initial_losses or 0)) %}
+                {% if games_played < 0 %}{% set games_played = 0 %}{% endif %}
+
                 <tr class="player-row {{ 'banned-row' if player.retoq_banned else '' }}">
                     
                     <td class="col-center rank-num">
@@ -57,27 +64,32 @@
                     </td>
 
                     <td class="col-center">
-                        <div class="progress-container">
-                            <span class="progress-label">{{ player.retoq_weekly_games }} / 5</span>
-                            <div class="progress-track">
-                                <div class="progress-fill {{ 'over-limit' if player.retoq_weekly_games > 5 }}" 
-                                     style="--progreso: {{ (player.retoq_weekly_games / 5) * 100 }}%;">
-                                </div>
+                        <div style="text-align: center;">
+                            <span style="color: {{ '#2deb90' if pl_ganados >= 0 else '#ff4c4c' }}; font-weight: bold; font-size: 1.2em;">
+                                {{ '+' if pl_ganados > 0 }}{{ pl_ganados }} PL
+                            </span>
+                            <div style="font-size: 0.8em; color: #888;">
+                                en {{ games_played }} partidas
                             </div>
-                            {% if player.retoq_weekly_games > 5 %}
-                                <small class="warning-msg">⚠️ EXCESO</small>
-                            {% endif %}
                         </div>
                     </td>
 
                     <td class="col-center">
-                        {% if player.retoq_banned %}
-                            <span class="status-badge badge-dead">ELIMINADO</span>
-                        {% elif player.retoq_weekly_games == 5 %}
-                            <span class="status-badge badge-safe">A SALVO</span>
-                        {% else %}
-                            <span class="status-badge badge-danger">EN RIESGO</span>
-                        {% endif %}
+                        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;">
+                            {% if player.retoq_banned %}
+                                <span class="status-badge badge-dead">ELIMINADO</span>
+                            {% elif player.retoq_weekly_games == 5 %}
+                                <span class="status-badge badge-safe">A SALVO</span>
+                            {% else %}
+                                <span class="status-badge badge-danger">EN RIESGO</span>
+                            {% endif %}
+
+                            {% if not player.retoq_banned %}
+                                <span style="font-size: 0.75em; color: #888;">
+                                    {{ player.retoq_weekly_games }}/5
+                                </span>
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
                 {% endfor %}

@@ -185,18 +185,19 @@ class RiotService:
                         'winrate': round((solo['wins']/(solo['wins']+solo['losses']))*100, 1)
                     })
 
-                    # ==============================================================================
-                    # NUEVO: ACTUALIZACIÓN DE BASE DE DATOS PARA RETO-Q
-                    # ==============================================================================
-                    # Buscamos al usuario en la DB para guardar estos datos permanentemente
+                # ==============================================================================
+                # ACTUALIZACIÓN DE BASE DE DATOS PARA RETO-Q
+                # ==============================================================================
                     user_db = User.query.filter_by(riot_puuid=puuid).first()
                     if user_db:
-                        # Guardamos los datos reales para mostrarlos en la tabla Reto-Q
+                        # 1. Guardamos estado ACTUAL
                         user_db.solo_tier = solo['tier']
                         user_db.solo_rank = solo['rank']
                         user_db.solo_lp = solo['leaguePoints']
+                        user_db.solo_wins = solo['wins']      # <--- NUEVO
+                        user_db.solo_losses = solo['losses']  # <--- NUEVO
 
-                        # Calculamos el Score numérico para ordenar la tabla (Ladder Score)
+                        # 2. Calculamos Score Absoluto Actual
                         tiers = {'IRON': 0, 'BRONZE': 400, 'SILVER': 800, 'GOLD': 1200, 
                                  'PLATINUM': 1600, 'EMERALD': 2000, 'DIAMOND': 2400, 
                                  'MASTER': 2800, 'GRANDMASTER': 2800, 'CHALLENGER': 2800}
@@ -205,15 +206,34 @@ class RiotService:
                         base = tiers.get(user_db.solo_tier, 0)
                         sub = ranks.get(user_db.solo_rank, 0)
 
-                        # En rangos Apex (Master+), los LP suman directo al base
                         if user_db.solo_tier in ['MASTER', 'GRANDMASTER', 'CHALLENGER']:
-                            user_db.ladder_score = base + user_db.solo_lp
+                            nuevo_score = base + user_db.solo_lp
                         else:
-                            user_db.ladder_score = base + sub + user_db.solo_lp
+                            nuevo_score = base + sub + user_db.solo_lp
                         
+                        user_db.ladder_score = nuevo_score
+
+                        # 3. LÓGICA DE INICIO Y RECALIBRACIÓN (IMPORTANTE)
+                        # Si es RetoQ, verificamos su punto de partida
+                        if user_db.is_retoq:
+                            # CASO A: Es nuevo en el reto (no tiene datos iniciales) -> Inicializar
+                            if user_db.initial_ladder_score == 0 and user_db.initial_wins == 0:
+                                user_db.initial_ladder_score = nuevo_score
+                                user_db.initial_wins = solo['wins']
+                                user_db.initial_losses = solo['losses']
+                                print(f"🏁 Inicializando Reto-Q para {user_db.riot_name} en {nuevo_score} puntos.")
+
+                            # CASO B: Recalibración (Empezó Unranked y acaba de clasificar)
+                            # Si su inicio era 0 (Unranked) pero ahora YA TIENE rango, reseteamos el inicio a su rango actual.
+                            # Esto evita que gane +1200 PL falsos por clasificar.
+                            elif user_db.initial_ladder_score == 0 and user_db.solo_tier != 'UNRANKED':
+                                user_db.initial_ladder_score = nuevo_score
+                                user_db.initial_wins = solo['wins']
+                                user_db.initial_losses = solo['losses']
+                                print(f"⚖️ Recalibrando inicio de {user_db.riot_name} tras placements.")
+
                         db.session.commit()
-                        print(f"✅ Rango actualizado en DB para {user_db.riot_name}: {user_db.solo_tier} {user_db.solo_rank}")
-                    # ==============================================================================
+                # ==============================================================================
 
                 # Procesar Flex (Para el Nuzlol)
                 flex = next((i for i in entries if i["queueType"] == "RANKED_FLEX_SR"), None)
@@ -614,7 +634,6 @@ class RiotService:
             # db.session.rollback() # Recomendado agregar rollback si hay error en transacción
 
 
-# --- AQUI ESTABA EL ERROR: TIENE QUE TENER ESPACIO A LA IZQUIERDA ---
     def get_ranking_data(self):
         data = self.get_data_actualizada()  
         
