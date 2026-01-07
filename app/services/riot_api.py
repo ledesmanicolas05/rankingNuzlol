@@ -185,52 +185,59 @@ class RiotService:
                         'winrate': round((solo['wins']/(solo['wins']+solo['losses']))*100, 1)
                     })
 
-                # ==============================================================================
-                # ACTUALIZACIÓN DE BASE DE DATOS PARA RETO-Q
-                # ==============================================================================
+                    # ==============================================================================
+                    # ACTUALIZACIÓN BASE DE DATOS (NUEVA ESTRUCTURA)
+                    # ==============================================================================
                     user_db = User.query.filter_by(riot_puuid=puuid).first()
                     if user_db:
-                        # 1. Guardamos estado ACTUAL
-                        user_db.solo_tier = solo['tier']
-                        user_db.solo_rank = solo['rank']
-                        user_db.solo_lp = solo['leaguePoints']
-                        user_db.solo_wins = solo['wins']      # <--- NUEVO
-                        user_db.solo_losses = solo['losses']  # <--- NUEVO
+                        # 1. Asegurar que existe la tabla de Stats
+                        if not user_db.solo_stats:
+                            from app.models import SoloStats
+                            user_db.solo_stats = SoloStats(user_id=user_db.id)
+                            db.session.add(user_db.solo_stats)
+                        
+                        # 2. Guardamos datos en la nueva tabla
+                        stats = user_db.solo_stats
+                        stats.tier = solo['tier']
+                        stats.rank = solo['rank']
+                        stats.lp = solo['leaguePoints']
+                        stats.wins = solo['wins']
+                        stats.losses = solo['losses']
+                        stats.last_update = datetime.utcnow()
 
-                        # 2. Calculamos Score Absoluto Actual
+                        # 3. Calculamos Score Absoluto
                         tiers = {'IRON': 0, 'BRONZE': 400, 'SILVER': 800, 'GOLD': 1200, 
                                  'PLATINUM': 1600, 'EMERALD': 2000, 'DIAMOND': 2400, 
                                  'MASTER': 2800, 'GRANDMASTER': 2800, 'CHALLENGER': 2800}
                         ranks = {'IV': 0, 'III': 100, 'II': 200, 'I': 300}
 
-                        base = tiers.get(user_db.solo_tier, 0)
-                        sub = ranks.get(user_db.solo_rank, 0)
+                        base = tiers.get(stats.tier, 0)
+                        sub = ranks.get(stats.rank, 0)
 
-                        if user_db.solo_tier in ['MASTER', 'GRANDMASTER', 'CHALLENGER']:
-                            nuevo_score = base + user_db.solo_lp
+                        if stats.tier in ['MASTER', 'GRANDMASTER', 'CHALLENGER']:
+                            nuevo_score = base + stats.lp
                         else:
-                            nuevo_score = base + sub + user_db.solo_lp
+                            nuevo_score = base + sub + stats.lp
                         
-                        user_db.ladder_score = nuevo_score
+                        stats.ladder_score = nuevo_score
 
-                        # 3. LÓGICA DE INICIO Y RECALIBRACIÓN (IMPORTANTE)
-                        # Si es RetoQ, verificamos su punto de partida
-                        if user_db.is_retoq:
-                            # CASO A: Es nuevo en el reto (no tiene datos iniciales) -> Inicializar
-                            if user_db.initial_ladder_score == 0 and user_db.initial_wins == 0:
-                                user_db.initial_ladder_score = nuevo_score
-                                user_db.initial_wins = solo['wins']
-                                user_db.initial_losses = solo['losses']
-                                print(f"🏁 Inicializando Reto-Q para {user_db.riot_name} en {nuevo_score} puntos.")
+                        # 4. LÓGICA RETO-Q (Referenciando la nueva tabla de stats)
+                        if user_db.is_retoq and user_db.retoq_data:
+                            r_data = user_db.retoq_data
+                            
+                            # Inicialización
+                            if r_data.initial_ladder_score == 0 and r_data.initial_wins == 0:
+                                r_data.initial_ladder_score = nuevo_score
+                                r_data.initial_wins = stats.wins
+                                r_data.initial_losses = stats.losses
+                                print(f"🏁 Reto-Q iniciado para {user_db.riot_name}")
 
-                            # CASO B: Recalibración (Empezó Unranked y acaba de clasificar)
-                            # Si su inicio era 0 (Unranked) pero ahora YA TIENE rango, reseteamos el inicio a su rango actual.
-                            # Esto evita que gane +1200 PL falsos por clasificar.
-                            elif user_db.initial_ladder_score == 0 and user_db.solo_tier != 'UNRANKED':
-                                user_db.initial_ladder_score = nuevo_score
-                                user_db.initial_wins = solo['wins']
-                                user_db.initial_losses = solo['losses']
-                                print(f"⚖️ Recalibrando inicio de {user_db.riot_name} tras placements.")
+                            # Recalibración (Si era unranked y clasificó)
+                            elif r_data.initial_ladder_score == 0 and stats.tier != 'UNRANKED':
+                                r_data.initial_ladder_score = nuevo_score
+                                r_data.initial_wins = stats.wins
+                                r_data.initial_losses = stats.losses
+                                print(f"⚖️ Recalibrando inicio de {user_db.riot_name}")
 
                         db.session.commit()
                 # ==============================================================================
@@ -585,21 +592,34 @@ class RiotService:
                 me = next((p for p in info['participants'] if p['puuid'] == user.riot_puuid), None)
                 if me:
                     # --- LÓGICA RETO-Q (HARDCORE) ---
-                    # Solo aplicamos reglas si es usuario Reto-Q y aun no está baneado
-                    if user.is_retoq and not user.retoq_banned:
-                        duration = info['gameDuration']
+                    # 1. Verificamos si es usuario Reto-Q
+                    if user.is_retoq:
                         
-                        # REGLA: Remakes no cuentan (Menos de 4 minutos / 240 segs)
-                        is_remake = duration < 240 
-                        
-                        if not is_remake:
-                            user.retoq_weekly_games += 1
-                            print(f"💀 [RETO-Q] {user.riot_name} partida #{user.retoq_weekly_games} registrada.")
+                        # A. Aseguramos que tenga su ficha de datos creada (Lazy Creation)
+                        if not user.retoq_data:
+                            # Importamos aquí para evitar errores circulares si es necesario
+                            from app.models import RetoQ 
+                            user.retoq_data = RetoQ(user_id=user.id)
+                            db.session.add(user.retoq_data)
+                            # Guardamos cambios parciales para que el objeto exista
+                            # (A veces SQLAlchemy requiere flush/commit aquí, pero al final de la función haces commit)
+
+                        # B. Verificamos si NO está baneado accediendo a la nueva tabla
+                        if not user.retoq_data.is_banned:
+                            duration = info['gameDuration']
                             
-                            # REGLA: Más de 5 partidas = BAN
-                            if user.retoq_weekly_games > 5:
-                                user.retoq_banned = True
-                                print(f"❌ [BAN] {user.riot_name} ha sido ELIMINADO del Reto-Q (Límite excedido).")
+                            # REGLA: Remakes no cuentan (Menos de 4 minutos / 240 segs)
+                            is_remake = duration < 240 
+                            
+                            if not is_remake:
+                                # C. Actualizamos el contador en la nueva tabla
+                                user.retoq_data.weekly_games += 1
+                                print(f"💀 [RETO-Q] {user.riot_name} partida #{user.retoq_data.weekly_games} registrada.")
+                                
+                                # REGLA: Más de 5 partidas = BAN
+                                if user.retoq_data.weekly_games > 5:
+                                    user.retoq_data.is_banned = True
+                                    print(f"❌ [BAN] {user.riot_name} ha sido ELIMINADO del Reto-Q (Límite excedido).")
                     
                     # 3. Guardar Partida (Se guarda igual para todos)
                     new_match = SoloMatch(

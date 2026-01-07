@@ -14,48 +14,16 @@ user_items = db.Table('user_items',
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    # Aumentamos un poco el margen de los nombres por seguridad
-    riot_name = db.Column(db.String(100), index=True) 
+    riot_name = db.Column(db.String(100), index=True)
     riot_tag = db.Column(db.String(10))
-    
-    # El PUUID de Riot es largo, 256 es una medida segura para Postgres
-    riot_puuid = db.Column(db.String(256), unique=True) 
+    riot_puuid = db.Column(db.String(256), unique=True)
     icon = db.Column(db.String(256))
+    password_hash = db.Column(db.String(256))
+    points = db.Column(db.Integer, default=0)
     
-    # Los hashes scrypt de Werkzeug superan los 128 caracteres frecuentemente
-    password_hash = db.Column(db.String(256)) 
-    points = db.Column(db.Integer, default=0) #
-
-    # En app/models.py dentro de class User:
-
-   # --- DATOS DE CLASIFICATORIA ACTUALES (LA FOTO DE HOY) ---
-    solo_tier = db.Column(db.String(20), default='UNRANKED')
-    solo_rank = db.Column(db.String(5), default='')
-    solo_lp = db.Column(db.Integer, default=0)
-    ladder_score = db.Column(db.Integer, default=0) # Puntaje absoluto HOY
-    
-    # ¡AGREGA ESTOS DOS! (Necesarios para contar partidas totales)
-    solo_wins = db.Column(db.Integer, default=0)
-    solo_losses = db.Column(db.Integer, default=0)
-
-    # --- DATOS INICIALES (LA FOTO DEL DÍA 1) ---
-    # Sirven para la fórmula: Actual - Inicial = Progreso
-    initial_ladder_score = db.Column(db.Integer, default=0)
-    initial_wins = db.Column(db.Integer, default=0)
-    initial_losses = db.Column(db.Integer, default=0)
-    
-    # Puntuación oculta para ordenar la tabla (Hierro=0, Challenger=9000...)
-    ladder_score = db.Column(db.Integer, default=0)
-
-    # --- CAMPOS RETO-Q ---
-    is_retoq = db.Column(db.Boolean, default=False)          # ¿Es participante del reto?
-    retoq_banned = db.Column(db.Boolean, default=False)      # ¿Está eliminado del reto?
-    retoq_weekly_games = db.Column(db.Integer, default=0)    # Contador semanal (0 a 5)
-    retoq_last_week_check = db.Column(db.DateTime, default=datetime.utcnow) # Para controlar resets
-    
-    last_soloq_update = db.Column(db.DateTime, default=datetime.utcnow)
-    
-    # Relaciones
+    # --- RELACIONES ---
+    solo_stats = db.relationship('SoloStats', backref='user', uselist=False, cascade="all, delete-orphan")
+    retoq_data = db.relationship('RetoQ', backref='user', uselist=False, cascade="all, delete-orphan")
     nuzlockes = db.relationship('NuzlockeRun', backref='player', lazy='dynamic')
     solo_matches = db.relationship('SoloMatch', backref='player', lazy='dynamic', order_by="desc(SoloMatch.date)")
     owned_items = db.relationship('ShopItem', secondary=user_items, backref='owners')
@@ -71,6 +39,41 @@ class User(UserMixin, db.Model):
 
     def __repr__(self):
         return f'<User {self.riot_name}#{self.riot_tag}>'
+    
+# --- NUEVA TABLA SOLOQ ---
+class SoloStats(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), unique=True)
+    
+    # Estado Actual en Solo/Duo
+    tier = db.Column(db.String(20), default='UNRANKED')
+    rank = db.Column(db.String(5), default='')
+    lp = db.Column(db.Integer, default=0)
+    wins = db.Column(db.Integer, default=0)
+    losses = db.Column(db.Integer, default=0)
+    
+    # Puntaje calculado para rankings
+    ladder_score = db.Column(db.Integer, default=0)
+    
+    last_update = db.Column(db.DateTime, default=datetime.utcnow)
+    
+class RetoQ(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), unique=True)
+    
+    # Estado del Torneo
+    is_banned = db.Column(db.Boolean, default=False)
+    weekly_games = db.Column(db.Integer, default=0)
+    last_week_check = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    # Estadísticas Acumuladas en el Reto (Actuales)
+    wins = db.Column(db.Integer, default=0)
+    losses = db.Column(db.Integer, default=0)
+    
+    # La "Foto Inicial" (Snapshot)
+    initial_ladder_score = db.Column(db.Integer, default=0)
+    initial_wins = db.Column(db.Integer, default=0)
+    initial_losses = db.Column(db.Integer, default=0)
 
 class NuzlockeRun(db.Model):
     id = db.Column(db.Integer, primary_key=True)

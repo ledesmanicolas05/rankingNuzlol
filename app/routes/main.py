@@ -46,18 +46,16 @@ def home():
 
         # 3. LÓGICA DE ORDENAMIENTO (AQUÍ ESTÁ LA MAGIA)
         def sort_key(u):
-            # A. Calcular PL Ganados (Actual - Inicial)
-            # Usamos 'or 0' por si algún campo es None en la DB vieja
-            lp_gained = (u.ladder_score or 0) - (u.initial_ladder_score or 0)
+            # Seguridad: Verificar si existen las tablas
+            if not u.solo_stats or not u.retoq_data:
+                return (0, 0)
+                
+            lp_gained = (u.solo_stats.ladder_score or 0) - (u.retoq_data.initial_ladder_score or 0)
             
-            # B. Calcular Partidas Jugadas en el Reto (Total Actuales - Total Iniciales)
-            games_now = (u.solo_wins or 0) + (u.solo_losses or 0)
-            games_init = (u.initial_wins or 0) + (u.initial_losses or 0)
+            games_now = (u.solo_stats.wins or 0) + (u.solo_stats.losses or 0)
+            games_init = (u.retoq_data.initial_wins or 0) + (u.retoq_data.initial_losses or 0)
             games_played = games_now - games_init
             
-            # Devolvemos tupla:
-            # -lp_gained (Negativo para que Python ordene de Mayor a Menor)
-            # games_played (Positivo para que ordene de Menor a Mayor -> menos es mejor)
             return (-lp_gained, games_played)
 
         # Ordenamos la lista en su lugar antes de enviarla

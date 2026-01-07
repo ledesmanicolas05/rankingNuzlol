@@ -9,8 +9,8 @@
         <h1 class="glitch-text" data-text="RETO-Q">RETO-Q</h1>
         <p class="subtitle">LA LIGA DE LOS CONDENADOS</p>
         <div class="stats-bar">
-            <span>JUGADORES VIVOS: <strong style="color: #fff;">{{ challengers|rejectattr('retoq_banned')|list|length }}</strong></span>
-            <span>ELIMINADOS: <strong style="color: #ff4c4c;">{{ challengers|selectattr('retoq_banned')|list|length }}</strong></span>
+            <span>JUGADORES VIVOS: <strong style="color: #fff;">{{ challengers|selectattr('retoq_data')|rejectattr('retoq_data.is_banned')|list|length }}</strong></span>
+            <span>ELIMINADOS: <strong style="color: #ff4c4c;">{{ challengers|selectattr('retoq_data')|selectattr('retoq_data.is_banned')|list|length }}</strong></span>
         </div>
     </div>
 
@@ -32,14 +32,39 @@
             <tbody>
                 {% for player in challengers %}
                 
-                {% set pl_ganados = (player.ladder_score or 0) - (player.initial_ladder_score or 0) %}
-                {% set games_played = ((player.solo_wins or 0) + (player.solo_losses or 0)) - ((player.initial_wins or 0) + (player.initial_losses or 0)) %}
+                {% if player.solo_stats and player.retoq_data %}
+                    {% set s_stats = player.solo_stats %}
+                    {% set r_data = player.retoq_data %}
+                    
+                    {% set pl_ganados = (s_stats.ladder_score or 0) - (r_data.initial_ladder_score or 0) %}
+                    
+                    {% set current_games = (s_stats.wins or 0) + (s_stats.losses or 0) %}
+                    {% set initial_games = (r_data.initial_wins or 0) + (r_data.initial_losses or 0) %}
+                    {% set games_played = current_games - initial_games %}
+                    
+                    {% set tier_display = s_stats.tier %}
+                    {% set rank_display = s_stats.rank %}
+                    {% set lp_display = s_stats.lp %}
+
+                    {% set is_banned = r_data.is_banned %}
+                    {% set weekly = r_data.weekly_games %}
+
+                {% else %}
+                    {% set pl_ganados = 0 %}
+                    {% set games_played = 0 %}
+                    {% set tier_display = 'UNRANKED' %}
+                    {% set rank_display = '' %}
+                    {% set lp_display = 0 %}
+                    {% set is_banned = false %}
+                    {% set weekly = 0 %}
+                {% endif %}
+
                 {% if games_played < 0 %}{% set games_played = 0 %}{% endif %}
 
-                <tr class="player-row {{ 'banned-row' if player.retoq_banned else '' }}">
+                <tr class="player-row {{ 'banned-row' if is_banned else '' }}">
                     
                     <td class="col-center rank-num">
-                        {% if loop.index == 1 and not player.retoq_banned %}👑{% else %}{{ loop.index }}{% endif %}
+                        {% if loop.index == 1 and not is_banned %}👑{% else %}{{ loop.index }}{% endif %}
                     </td>
 
                     <td class="col-left">
@@ -51,21 +76,23 @@
                                    class="player-name-retoq">
                                     {{ player.riot_name }}
                                 </a>
+                                
                                 <div class="rank-display">
-                                    {% if player.solo_tier and player.solo_tier != 'UNRANKED' %}
-                                        <span class="rank-text">{{ player.solo_tier }} {{ player.solo_rank }}</span>
-                                        <span class="lp-text">- {{ player.solo_lp }} LP</span>
+                                    {% if tier_display != 'UNRANKED' %}
+                                        <span class="rank-text">{{ tier_display }} {{ rank_display }}</span>
+                                        <span class="lp-text">- {{ lp_display }} LP</span>
                                     {% else %}
                                         <span class="unranked-text">UNRANKED</span>
                                     {% endif %}
                                 </div>
+
                             </div>
                         </div>
                     </td>
 
                     <td class="col-center">
                         <div style="text-align: center;">
-                            <span style="color: {{ '#2deb90' if pl_ganados >= 0 else '#ff4c4c' }}; font-weight: bold; font-size: 1.2em;">
+                            <span style="{{ 'color: #2deb90;' if pl_ganados >= 0 else 'color: #ff4c4c;' }} font-weight: bold; font-size: 1.2em;">
                                 {{ '+' if pl_ganados > 0 }}{{ pl_ganados }} PL
                             </span>
                             <div style="font-size: 0.8em; color: #888;">
@@ -75,18 +102,18 @@
                     </td>
 
                     <td class="col-center">
-                        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;">
-                            {% if player.retoq_banned %}
+                        <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+                            {% if is_banned %}
                                 <span class="status-badge badge-dead">ELIMINADO</span>
-                            {% elif player.retoq_weekly_games == 5 %}
+                            {% elif weekly == 5 %}
                                 <span class="status-badge badge-safe">A SALVO</span>
                             {% else %}
                                 <span class="status-badge badge-danger">EN RIESGO</span>
                             {% endif %}
-
-                            {% if not player.retoq_banned %}
-                                <span style="font-size: 0.75em; color: #888;">
-                                    {{ player.retoq_weekly_games }}/5
+                            
+                            {% if not is_banned %}
+                                <span style="font-size: 0.7em; color: #888;">
+                                    SEMANA: {{ weekly }}/5
                                 </span>
                             {% endif %}
                         </div>
