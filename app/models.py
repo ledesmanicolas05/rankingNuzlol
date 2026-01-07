@@ -20,6 +20,8 @@ class User(UserMixin, db.Model):
     icon = db.Column(db.String(256))
     password_hash = db.Column(db.String(256))
     points = db.Column(db.Integer, default=0)
+
+    is_retoq = db.Column(db.Boolean, default=False)
     
     # --- RELACIONES ---
     solo_stats = db.relationship('SoloStats', backref='user', uselist=False, cascade="all, delete-orphan")
