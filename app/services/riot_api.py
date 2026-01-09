@@ -555,19 +555,14 @@ class RiotService:
     
 
     # =================================================================
-    # SINCRONIZADOR SOLOQ (QUEUE 420) + LÓGICA RETO-Q
+    # SINCRONIZADOR SOLOQ (QUEUE 420) + LÓGICA RETO-Q (POR TIEMPO)
     # =================================================================
     def sync_solo_matches(self, user):
-        """
-        Sincroniza partidas Solo/Duo.
-        Aplica reglas de Reto-Q (Contador semanal y Baneos).
-        """
         # 1. GARANTIZAR QUE EXISTAN LAS TABLAS (Lazy Creation)
         if not user.solo_stats:
             from app.models import SoloStats
             user.solo_stats = SoloStats(user_id=user.id)
             db.session.add(user.solo_stats)
-            # Guardamos para poder leer fechas sin error
             db.session.commit() 
 
         if user.is_retoq and not user.retoq_data:
@@ -576,51 +571,77 @@ class RiotService:
             db.session.add(user.retoq_data)
             db.session.commit()
 
-        # 2. CACHÉ INTELIGENTE (Usando la NUEVA ubicación)
+        # 2. LÓGICA DE FECHAS Y RESET SEMANAL
         ahora = datetime.utcnow()
-        stats = user.solo_stats # Alias para escribir menos
+        stats = user.solo_stats
         
-        # Si la tabla tiene fecha y pasó menos de 2 minutos, no hacemos nada
+        # --- DEFINICIÓN DE TIEMPOS ---
+        # Fecha de Inicio del Torneo: 8 de Enero de 2026 (Jueves)
+        INICIO_RETO = datetime(2026, 1, 8)
+        
+        # Lógica de Reset Semanal (Jueves)
+        if user.is_retoq and user.retoq_data:
+            r_data = user.retoq_data
+            
+            # Calculamos cuál fue el último Jueves pasado
+            # weekday(): 0=Lun, 1=Mar, 2=Mie, 3=Jue, 4=Vie...
+            dias_desde_jueves = (ahora.weekday() - 3) % 7
+            ultimo_jueves = ahora - timedelta(days=dias_desde_jueves)
+            ultimo_jueves = ultimo_jueves.replace(hour=0, minute=0, second=0, microsecond=0)
+            
+            # Si el último chequeo fue ANTES del último jueves, toca resetear semana
+            # (Y si el último jueves es posterior o igual al inicio del reto)
+            if (not r_data.last_week_check or r_data.last_week_check < ultimo_jueves) and ultimo_jueves >= INICIO_RETO:
+                print(f"🔄 [RETO-Q] ¡Nueva Semana para {user.riot_name}! Reseteando contador.")
+                r_data.weekly_games = 0
+                r_data.last_week_check = ahora
+                db.session.commit()
+
+        # Cache de 2 minutos para no saturar la API
         if stats.last_update and (ahora - stats.last_update) < timedelta(minutes=2):
             return
 
         print(f"🌍 [RIOT API] Buscando SoloQ para {user.riot_name}...")
         
         try:
-            # Pedimos las ultimas 10 (Queue 420 = Solo/Duo)
             url = f"https://{Config.REGION_ACCOUNT}.api.riotgames.com/lol/match/v5/matches/by-puuid/{user.riot_puuid}/ids?start=0&count=10&queue=420"
             ids = requests.get(url, headers=self.headers).json()
             
             nuevas = 0
-            
-            # Verificamos que sea una lista válida
             if isinstance(ids, list):
                 for m_id in ids:
-                    # A. ¿Ya existe en base de datos?
                     if SoloMatch.query.filter_by(match_id=m_id).first(): continue
 
-                    # B. Descargar detalles
                     match_data = self._get_match_raw(m_id)
                     if not match_data: continue
                     info = match_data['info']
                     
+                    # FECHA DE LA PARTIDA (En milisegundos -> datetime)
+                    fecha_partida = datetime.fromtimestamp(info['gameCreation'] / 1000)
+
                     me = next((p for p in info['participants'] if p['puuid'] == user.riot_puuid), None)
                     if me:
                         # --- LÓGICA RETO-Q ---
-                        # Verificamos si es participante, si tiene ficha y si NO está baneado
+                        # Solo cuenta si: 
+                        # 1. Es participante activo (no baneado)
+                        # 2. La partida fue DESPUÉS del inicio del reto (8/1/26)
                         if user.is_retoq and user.retoq_data and not user.retoq_data.is_banned:
-                            duration = info['gameDuration']
-                            is_remake = duration < 240 
                             
-                            if not is_remake:
-                                user.retoq_data.weekly_games += 1
-                                print(f"💀 [RETO-Q] {user.riot_name} partida #{user.retoq_data.weekly_games} registrada.")
+                            if fecha_partida >= INICIO_RETO:
+                                duration = info['gameDuration']
+                                is_remake = duration < 240 
                                 
-                                if user.retoq_data.weekly_games > 5:
-                                    user.retoq_data.is_banned = True
-                                    print(f"❌ [BAN] {user.riot_name} ha sido ELIMINADO del Reto-Q (Límite excedido).")
+                                if not is_remake:
+                                    user.retoq_data.weekly_games += 1
+                                    print(f"💀 [RETO-Q] {user.riot_name} partida #{user.retoq_data.weekly_games} (Fecha: {fecha_partida})")
+                                    
+                                    if user.retoq_data.weekly_games > 5:
+                                        user.retoq_data.is_banned = True
+                                        print(f"❌ [BAN] {user.riot_name} ELIMINADO.")
+                            else:
+                                print(f"ℹ️ Partida ignorada por ser antes del inicio del reto ({fecha_partida})")
                         
-                        # --- GUARDAR PARTIDA ---
+                        # --- GUARDAR PARTIDA (Esto siempre se guarda para el historial) ---
                         new_match = SoloMatch(
                             user_id=user.id,
                             match_id=m_id,
@@ -638,21 +659,20 @@ class RiotService:
                         db.session.add(new_match)
                         nuevas += 1
                 
-                # C. LIMPIEZA (Borrar antiguas si hay mas de 20)
+                # Limpieza de historial antiguo (>20 partidas)
                 all_matches = SoloMatch.query.filter_by(user_id=user.id).order_by(SoloMatch.date.desc()).all()
                 if len(all_matches) > 20:
                     for old_match in all_matches[20:]:
                         db.session.delete(old_match)
                 
-                # 3. ACTUALIZAR FECHA EN LA TABLA NUEVA (SoloStats)
                 stats.last_update = ahora
                 db.session.commit()
-                print(f"✅ SoloQ Sincronizado para {user.riot_name}. {nuevas} nuevas.")
+                print(f"✅ Sincronizado. {nuevas} nuevas.")
             else:
-                print(f"⚠️ Error API Riot: {ids}")
+                print(f"⚠️ Error API: {ids}")
 
         except Exception as e:
-            print(f"❌ Error SoloQ: {e}")
+            print(f"❌ Error: {e}")
             db.session.rollback()
 
 
