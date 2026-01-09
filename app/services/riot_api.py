@@ -562,16 +562,28 @@ class RiotService:
         Sincroniza partidas Solo/Duo.
         Aplica reglas de Reto-Q (Contador semanal y Baneos).
         """
+        # 1. GARANTIZAR QUE EXISTAN LAS TABLAS (Lazy Creation)
+        if not user.solo_stats:
+            from app.models import SoloStats
+            user.solo_stats = SoloStats(user_id=user.id)
+            db.session.add(user.solo_stats)
+            # Guardamos para poder leer fechas sin error
+            db.session.commit() 
+
+        if user.is_retoq and not user.retoq_data:
+            from app.models import RetoQ
+            user.retoq_data = RetoQ(user_id=user.id)
+            db.session.add(user.retoq_data)
+            db.session.commit()
+
+        # 2. CACHÉ INTELIGENTE (Usando la NUEVA ubicación)
         ahora = datetime.utcnow()
+        stats = user.solo_stats # Alias para escribir menos
         
-        # Cache de 2 minutos
-        if user.last_soloq_update and (ahora - user.last_soloq_update) < timedelta(minutes=2):
+        # Si la tabla tiene fecha y pasó menos de 2 minutos, no hacemos nada
+        if stats.last_update and (ahora - stats.last_update) < timedelta(minutes=2):
             return
 
-        # Si el usuario ya está baneado del Reto-Q, opcionalmente podrías dejar de sincronizar
-        # para ahorrar recursos, o seguir sincronizando para que vea su "tumba".
-        # De momento, seguimos sincronizando pero ya no contamos partidas extra.
-        
         print(f"🌍 [RIOT API] Buscando SoloQ para {user.riot_name}...")
         
         try:
@@ -580,78 +592,68 @@ class RiotService:
             ids = requests.get(url, headers=self.headers).json()
             
             nuevas = 0
-            for m_id in ids:
-                # 1. ¿Ya existe en base de datos? Si sí, saltamos (no contamos de nuevo)
-                if SoloMatch.query.filter_by(match_id=m_id).first(): continue
+            
+            # Verificamos que sea una lista válida
+            if isinstance(ids, list):
+                for m_id in ids:
+                    # A. ¿Ya existe en base de datos?
+                    if SoloMatch.query.filter_by(match_id=m_id).first(): continue
 
-                # 2. Descargar detalles
-                match_data = self._get_match_raw(m_id)
-                if not match_data: continue
-                info = match_data['info']
-                
-                me = next((p for p in info['participants'] if p['puuid'] == user.riot_puuid), None)
-                if me:
-                    # --- LÓGICA RETO-Q (HARDCORE) ---
-                    # 1. Verificamos si es usuario Reto-Q
-                    if user.is_retoq:
-                        
-                        # A. Aseguramos que tenga su ficha de datos creada (Lazy Creation)
-                        if not user.retoq_data:
-                            # Importamos aquí para evitar errores circulares si es necesario
-                            from app.models import RetoQ 
-                            user.retoq_data = RetoQ(user_id=user.id)
-                            db.session.add(user.retoq_data)
-                            # Guardamos cambios parciales para que el objeto exista
-                            # (A veces SQLAlchemy requiere flush/commit aquí, pero al final de la función haces commit)
-
-                        # B. Verificamos si NO está baneado accediendo a la nueva tabla
-                        if not user.retoq_data.is_banned:
+                    # B. Descargar detalles
+                    match_data = self._get_match_raw(m_id)
+                    if not match_data: continue
+                    info = match_data['info']
+                    
+                    me = next((p for p in info['participants'] if p['puuid'] == user.riot_puuid), None)
+                    if me:
+                        # --- LÓGICA RETO-Q ---
+                        # Verificamos si es participante, si tiene ficha y si NO está baneado
+                        if user.is_retoq and user.retoq_data and not user.retoq_data.is_banned:
                             duration = info['gameDuration']
-                            
-                            # REGLA: Remakes no cuentan (Menos de 4 minutos / 240 segs)
                             is_remake = duration < 240 
                             
                             if not is_remake:
-                                # C. Actualizamos el contador en la nueva tabla
                                 user.retoq_data.weekly_games += 1
                                 print(f"💀 [RETO-Q] {user.riot_name} partida #{user.retoq_data.weekly_games} registrada.")
                                 
-                                # REGLA: Más de 5 partidas = BAN
                                 if user.retoq_data.weekly_games > 5:
                                     user.retoq_data.is_banned = True
                                     print(f"❌ [BAN] {user.riot_name} ha sido ELIMINADO del Reto-Q (Límite excedido).")
-                    
-                    # 3. Guardar Partida (Se guarda igual para todos)
-                    new_match = SoloMatch(
-                        user_id=user.id,
-                        match_id=m_id,
-                        champion_name=me['championName'],
-                        win=me['win'],
-                        kda=f"{me['kills']}/{me['deaths']}/{me['assists']}",
-                        lane=me.get('teamPosition', 'FILL'),
-                        date=info['gameCreation'],
-                        match_data_json=json.dumps({
-                             'cs': me['totalMinionsKilled'] + me['neutralMinionsKilled'],
-                             'duration': f"{info['gameDuration']//60}m {info['gameDuration']%60}s",
-                             'img': f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{me['championName']}.png"
-                        })
-                    )
-                    db.session.add(new_match)
-                    nuevas += 1
-            
-            # 4. LIMPIEZA (Borrar antiguas si hay mas de 20)
-            all_matches = SoloMatch.query.filter_by(user_id=user.id).order_by(SoloMatch.date.desc()).all()
-            if len(all_matches) > 20:
-                for old_match in all_matches[20:]:
-                    db.session.delete(old_match)
-            
-            user.last_soloq_update = ahora
-            db.session.commit()
-            print(f"✅ SoloQ Sincronizado. {nuevas} nuevas.")
+                        
+                        # --- GUARDAR PARTIDA ---
+                        new_match = SoloMatch(
+                            user_id=user.id,
+                            match_id=m_id,
+                            champion_name=me['championName'],
+                            win=me['win'],
+                            kda=f"{me['kills']}/{me['deaths']}/{me['assists']}",
+                            lane=me.get('teamPosition', 'FILL'),
+                            date=info['gameCreation'],
+                            match_data_json=json.dumps({
+                                'cs': me['totalMinionsKilled'] + me['neutralMinionsKilled'],
+                                'duration': f"{info['gameDuration']//60}m {info['gameDuration']%60}s",
+                                'img': f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{me['championName']}.png"
+                            })
+                        )
+                        db.session.add(new_match)
+                        nuevas += 1
+                
+                # C. LIMPIEZA (Borrar antiguas si hay mas de 20)
+                all_matches = SoloMatch.query.filter_by(user_id=user.id).order_by(SoloMatch.date.desc()).all()
+                if len(all_matches) > 20:
+                    for old_match in all_matches[20:]:
+                        db.session.delete(old_match)
+                
+                # 3. ACTUALIZAR FECHA EN LA TABLA NUEVA (SoloStats)
+                stats.last_update = ahora
+                db.session.commit()
+                print(f"✅ SoloQ Sincronizado para {user.riot_name}. {nuevas} nuevas.")
+            else:
+                print(f"⚠️ Error API Riot: {ids}")
 
         except Exception as e:
             print(f"❌ Error SoloQ: {e}")
-            # db.session.rollback() # Recomendado agregar rollback si hay error en transacción
+            db.session.rollback()
 
 
     def get_ranking_data(self):
