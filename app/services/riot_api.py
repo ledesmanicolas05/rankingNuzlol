@@ -492,13 +492,13 @@ class RiotService:
                                     })
                                 )
 
-                                # FIX CRÍTICO: Savepoint por cada insert para que si match_id ya
-                                # existe en otra run (compañeros de partida), el error NO haga
-                                # rollback de todo el batch — cada insert es independiente.
+                                # Savepoint individual: si match_id ya existe en otra run,
+                                # solo falla ese insert, el resto del batch sigue intacto.
+                                savepoint = db.session.begin_nested()
                                 try:
-                                    db.session.begin_nested()
                                     db.session.add(new_match)
                                     db.session.flush()
+                                    savepoint.commit()
                                     print(f"✨ Partida {m_id} → {target_user.riot_name} ({participant['championName']})")
 
                                     if participant['win']:
@@ -516,8 +516,8 @@ class RiotService:
                                         print(f"💰 {target_user.riot_name} ganó {puntos_ganados} puntos!")
 
                                 except Exception as insert_err:
-                                    db.session.rollback()
-                                    print(f"⚠️ Saltando partida {m_id} para {target_user.riot_name}: {insert_err}")
+                                    savepoint.rollback()  # Solo deshace este insert, no toda la sesión
+                                    print(f"⚠️ Saltando {m_id} para {target_user.riot_name}: {insert_err}")
 
             # Marcamos la última actualización del Nuzlocke que disparó la búsqueda
             run.last_update = ahora
