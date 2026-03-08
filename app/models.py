@@ -109,11 +109,12 @@ class NuzlockeChampion(db.Model):
     deaths_tolerated = db.Column(db.Integer, default=0)
 
 class NuzlockeMatch(db.Model):
+    __table_args__ = (db.UniqueConstraint('run_id', 'match_id', name='nuzlocke_match_run_match_unique'),)
     id = db.Column(db.Integer, primary_key=True)
     run_id = db.Column(db.Integer, db.ForeignKey('nuzlocke_run.id'))
     is_ignored = db.Column(db.Boolean, default=False)
     
-    match_id = db.Column(db.String(50), unique=True)
+    match_id = db.Column(db.String(50))
     champion_name = db.Column(db.String(30))
     win = db.Column(db.Boolean)
     kda = db.Column(db.String(20))
