@@ -456,35 +456,27 @@ class RiotService:
 
                     # 3. Una vez que ya agotamos las búsquedas de usuario, vemos si tiene una Run
                     if target_user:
-                        # IMPORTANTE: Revisa si tu modelo es NuzlockeRun o NuzlockerRun 
-                        # (en tus fotos anteriores aparecía con "r")
                         target_run = NuzlockeRun.query.filter_by(user_id=target_user.id, is_active=True).first()
 
                         if target_run:
-                            # 1. ¿Ya existe?
+                            # ¿Ya existe esta partida para esta run específica?
                             exists = NuzlockeMatch.query.filter_by(run_id=target_run.id, match_id=m_id).first()
                             if exists: continue
-                
-                            # Margen de tiempo: 5 minutos de buffer por si crearon el nuzlocke
-                            # mientras la partida ya estaba en curso.
+
+                            # Margen de tiempo: 5 minutos de buffer
                             start_time_with_buffer = (target_run.start_date.timestamp() * 1000) - 300000
                             if info.get('gameCreation', 0) < start_time_with_buffer:
                                 continue
 
-                            # 5. ¿El campeón que usó está en SU nómina de Nuzlocke?
+                            # ¿El campeón usado está en la nómina del Nuzlocke?
                             p_champ = participant['championName'].lower()
-                            # Normalización para Wukong / MonkeyKing
                             p_champ_norm = 'monkeyking' if p_champ == 'wukong' else p_champ
-                            
-                            # Sacamos la lista de campeones del Nuzlocke de ESTE usuario
+
                             target_champs = [c.champion_id.lower() for c in target_run.champions]
-                            # Normalizamos también la lista del equipo
                             target_champs_norm = ['monkeyking' if c == 'wukong' else c for c in target_champs]
 
                             if p_champ_norm in target_champs_norm:
-
                                 should_ignore = target_run.is_paused
-                                # 6. ¡GUARDAMOS LA PARTIDA PARA ESTE USUARIO!
                                 new_match = NuzlockeMatch(
                                     run_id=target_run.id,
                                     match_id=m_id,
@@ -499,26 +491,33 @@ class RiotService:
                                         'img': f"https://ddragon.leagueoflegends.com/cdn/{self.version}/img/champion/{participant['championName']}.png"
                                     })
                                 )
-                                db.session.add(new_match)
-                                print(f"✨ Partida {m_id} anotada a {target_user.riot_name} ({participant['championName']})")
 
-                                if participant['win']:
-                                    kills = participant['kills']
-                                    deaths = participant['deaths']
-                                    assists = participant['assists']
-                                    
-                                    # Determinamos la lógica según el rol del Nuzlocke
-                                    if run.lane.upper() == 'SUPPORT':
-                                        puntos_partida = (kills * 10) - (deaths * 7) + (assists * 10)
-                                    else:
-                                        puntos_partida = (kills * 10) - (deaths * 10) + (assists * 5)
-                                    
-                                    # Aseguramos que no gane puntos negativos si le fue muy mal
-                                    puntos_ganados = max(0, puntos_partida)
-                                    
-                                    # Buscamos al dueño del Nuzlocke para sumarle los puntos
-                                    target_user.points += puntos_ganados
-                                    print(f"💰 {target_user.riot_name} ganó {puntos_ganados} puntos!")
+                                # FIX CRÍTICO: Savepoint por cada insert para que si match_id ya
+                                # existe en otra run (compañeros de partida), el error NO haga
+                                # rollback de todo el batch — cada insert es independiente.
+                                try:
+                                    db.session.begin_nested()
+                                    db.session.add(new_match)
+                                    db.session.flush()
+                                    print(f"✨ Partida {m_id} → {target_user.riot_name} ({participant['championName']})")
+
+                                    if participant['win']:
+                                        kills = participant['kills']
+                                        deaths = participant['deaths']
+                                        assists = participant['assists']
+
+                                        if target_run.lane.upper() == 'SUPPORT':
+                                            puntos_partida = (kills * 10) - (deaths * 7) + (assists * 10)
+                                        else:
+                                            puntos_partida = (kills * 10) - (deaths * 10) + (assists * 5)
+
+                                        puntos_ganados = max(0, puntos_partida)
+                                        target_user.points += puntos_ganados
+                                        print(f"💰 {target_user.riot_name} ganó {puntos_ganados} puntos!")
+
+                                except Exception as insert_err:
+                                    db.session.rollback()
+                                    print(f"⚠️ Saltando partida {m_id} para {target_user.riot_name}: {insert_err}")
 
             # Marcamos la última actualización del Nuzlocke que disparó la búsqueda
             run.last_update = ahora
