@@ -465,14 +465,10 @@ class RiotService:
                             exists = NuzlockeMatch.query.filter_by(run_id=target_run.id, match_id=m_id).first()
                             if exists: continue
                 
-                            # 2. Margen de tiempo: Le restamos 5 minutos (300,000 ms) al inicio 
-                            # por si crearon el nuzlocke mientras cargaba la partida.
+                            # Margen de tiempo: 5 minutos de buffer por si crearon el nuzlocke
+                            # mientras la partida ya estaba en curso.
                             start_time_with_buffer = (target_run.start_date.timestamp() * 1000) - 300000
                             if info.get('gameCreation', 0) < start_time_with_buffer:
-                                continue
-
-                            # 4. ¿La partida ocurrió después de que este usuario empezó su Nuzlocke?
-                            if info.get('gameCreation', 0) < (target_run.start_date.timestamp() * 1000):
                                 continue
 
                             # 5. ¿El campeón que usó está en SU nómina de Nuzlocke?
@@ -521,10 +517,8 @@ class RiotService:
                                     puntos_ganados = max(0, puntos_partida)
                                     
                                     # Buscamos al dueño del Nuzlocke para sumarle los puntos
-                                    owner = User.query.get(run.user_id)
-                                    if owner:
-                                        owner.points += puntos_ganados
-                                        print(f"💰 {owner.riot_name} ganó {puntos_ganados} puntos!")
+                                    target_user.points += puntos_ganados
+                                    print(f"💰 {target_user.riot_name} ganó {puntos_ganados} puntos!")
 
             # Marcamos la última actualización del Nuzlocke que disparó la búsqueda
             run.last_update = ahora
