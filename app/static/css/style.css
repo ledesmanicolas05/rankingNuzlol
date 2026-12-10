@@ -626,12 +626,12 @@ body.mode-retoq .nav-cart-btn { display: none !important; }
 /* Flash messages & toasts */
 .flash-messages-container { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px 0; }
 .flash-msg {
-    padding: 12px 16px; border-radius: 4px; border-left: 4px solid var(--gold-primary);
+    padding: 12px 16px; border-radius: 4px; border: 1px solid rgba(200, 170, 110, 0.5);
     background: rgba(200, 170, 110, 0.08); color: var(--text-main); font-weight: 600;
 }
-.flash-success { border-left-color: var(--success-green); background: rgba(45, 235, 144, 0.08); }
-.flash-error { border-left-color: var(--danger-red); background: rgba(255, 76, 76, 0.08); }
-.flash-warning { border-left-color: #f5b041; background: rgba(245, 176, 65, 0.08); }
+.flash-success { border-color: var(--success-green); background: rgba(45, 235, 144, 0.08); }
+.flash-error { border-color: var(--danger-red); background: rgba(255, 76, 76, 0.08); }
+.flash-warning { border-color: #f5b041; background: rgba(245, 176, 65, 0.08); }
 
 /* Ranking table */
 .ranking-container { max-width: 1400px; margin: 0 auto; padding: 10px 20px 30px; }
