@@ -2,63 +2,176 @@
 
 {% block title %}Tienda Hextech - Nuzlol{% endblock %}
 
-{% block content %}
-<div class="shop-page fade-in">
-    <div class="shop-header">
-        <h1 style="color: #c8aa6e; margin: 0; letter-spacing: 3px;">TIENDA HEXTECH</h1>
-        <div style="background: rgba(200, 170, 110, 0.1); border: 1px solid #c8aa6e; padding: 15px 30px; border-radius: 4px; display: flex; align-items: center; gap: 15px;">
-            <span style="color: #a09b8c; font-weight: 700;">BALANCE:</span>
-            <span id="display-points" style="color: #f0e6d2; font-size: 1.8rem; font-family: 'Spiegel', sans-serif;">{{ current_user.points }}</span>
-            <span style="color: #c8aa6e; font-weight: bold;">PTS</span>
+{% macro shop_card(item, kind) %}
+    {% set owned = item.id in owned_ids %}
+    {% set equipped = (kind == 'background' and current_user.profile_bg == item.image_url)
+                   or (kind == 'border' and current_user.profile_border == item.image_url) %}
+    {% set missing = item.price - current_user.points %}
+    {% set img = url_for('static', filename='img/' ~ ('bgs/' if kind == 'background' else 'borders/') ~ item.image_url) %}
+    <article class="shop-item {{ 'is-owned' if owned }} {{ 'is-equipped' if equipped }} {{ 'is-locked' if not owned and missing > 0 }}">
+        <div class="shop-item-media {{ 'media-frame' if kind == 'border' else 'media-bg' }}">
+            {% if kind == 'border' %}
+                <div class="frame-preview">
+                    <img class="frame-preview-icon" src="{{ my_icon or default_icon }}" alt="">
+                    <img class="frame-preview-border" src="{{ img }}" alt="{{ item.name }}">
+                </div>
+            {% else %}
+                <img class="bg-preview" src="{{ img }}" alt="{{ item.name }}" loading="lazy">
+            {% endif %}
+            {% if equipped %}
+                <span class="shop-tag tag-equipped">Equipado</span>
+            {% elif owned %}
+                <span class="shop-tag tag-owned">En tu colección</span>
+            {% endif %}
         </div>
-    </div>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 24px;">
-        {% for item in items %}
-        <div class="shop-card" style="background: #0f1216; border: 1px solid #1e2328; border-top: 3px solid #c8aa6e; padding: 20px; transition: transform 0.3s ease; position: relative;">
-            
-            <div style="width: 100%; height: 180px; overflow: hidden; border: 1px solid #333; margin-bottom: 20px;">
-                <img src="{{ url_for('static', filename='img/' + ('bgs/' if item.type == 'background' else 'borders/') + item.image_url) }}"
-                     style="width: 100%; height: 100%; object-fit: cover;">
-            </div>
+        <div class="shop-item-body">
+            <h3 class="shop-item-name">{{ item.name }}</h3>
 
-            <h3 style="color: #f0e6d2; margin: 10px 0 5px; text-transform: uppercase;">{{ item.name }}</h3>
-            <p style="color: #a9aeb6; font-size: 0.8rem; letter-spacing: 1px; margin-bottom: 25px;">{{ item.type.upper() }}</p>
-
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="color: #c8aa6e; font-weight: 800; font-size: 1.2rem;">{{ item.price }} PTS</span>
-                
-                {% if item.id in owned_ids %}
-                    <button disabled style="background: #1e2328; color: #8c9199; border: 1px solid #333; padding: 10px 20px; cursor: not-allowed; font-weight: bold;">ADQUIRIDO</button>
+            <div class="shop-item-footer">
+                {% if owned %}
+                    <span class="shop-price is-paid">Adquirido</span>
+                    {% if equipped %}
+                        <button class="shop-btn btn-ghost" disabled>Equipado</button>
+                    {% else %}
+                        <button class="shop-btn btn-outline" data-equip="{{ kind }}" data-file="{{ item.image_url }}">Equipar</button>
+                    {% endif %}
                 {% else %}
-                    <button onclick="confirmPurchase({{ item.id }}, {{ item.name|tojson|forceescape }}, {{ item.price }})" 
-                            style="background: #c8aa6e; color: #0f1216; border: none; padding: 10px 20px; cursor: pointer; font-weight: bold; transition: 0.2s;">
-                        COMPRAR
-                    </button>
+                    <span class="shop-price"><span class="gem" aria-hidden="true"></span>{{ item.price }}</span>
+                    {% if missing > 0 %}
+                        <button class="shop-btn btn-ghost" disabled>Faltan {{ missing }}</button>
+                    {% else %}
+                        <button class="shop-btn btn-gold"
+                                data-buy="{{ item.id }}" data-name="{{ item.name }}" data-price="{{ item.price }}"
+                                data-img="{{ img }}" data-kind="{{ kind }}">Comprar</button>
+                    {% endif %}
                 {% endif %}
             </div>
+
+            {% if not owned and missing > 0 %}
+                <div class="shop-progress" title="{{ current_user.points }} de {{ item.price }} puntos">
+                    <span style="width: {{ (current_user.points / item.price * 100) | round | int }}%"></span>
+                </div>
+            {% endif %}
         </div>
-        {% endfor %}
-    </div>
+    </article>
+{% endmacro %}
+
+{% block content %}
+{% set backgrounds = items | selectattr('type', 'equalto', 'background') | list %}
+{% set borders = items | selectattr('type', 'equalto', 'border') | list %}
+<div class="shop-page fade-in">
+    <header class="shop-hero">
+        <div class="shop-hero-text">
+            <p class="shop-eyebrow">Canjeá tus puntos</p>
+            <h1 class="shop-title">Tienda Hextech</h1>
+            <p class="shop-lead">Ganás puntos subiendo de rango con tu Nuzlocke. Lo que compres se equipa al instante en tu perfil.</p>
+        </div>
+        <div class="shop-balance">
+            <span class="gem gem-lg" aria-hidden="true"></span>
+            <div>
+                <span class="shop-balance-label">Tus puntos</span>
+                <span class="shop-balance-value" id="display-points">{{ current_user.points }}</span>
+            </div>
+        </div>
+    </header>
+
+    {% if backgrounds %}
+    <section class="shop-section">
+        <div class="shop-section-head">
+            <h2>Fondos de perfil</h2>
+            <span>{{ backgrounds | length }} disponibles</span>
+        </div>
+        <div class="shop-grid grid-bg">
+            {% for item in backgrounds %}{{ shop_card(item, 'background') }}{% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if borders %}
+    <section class="shop-section">
+        <div class="shop-section-head">
+            <h2>Marcos de ícono</h2>
+            <span>Así se verían con tu ícono</span>
+        </div>
+        <div class="shop-grid grid-frame">
+            {% for item in borders %}{{ shop_card(item, 'border') }}{% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if not items %}
+        <p class="shop-empty">La tienda está vacía por ahora.</p>
+    {% endif %}
 </div>
 
+<dialog class="shop-dialog" id="buy-dialog">
+    <form method="dialog">
+        <div class="shop-dialog-media" id="buy-media"></div>
+        <div class="shop-dialog-body">
+            <p class="shop-eyebrow">Confirmar compra</p>
+            <h3 id="buy-name"></h3>
+            <dl class="shop-dialog-sum">
+                <div><dt>Precio</dt><dd id="buy-price"></dd></div>
+                <div><dt>Te quedan</dt><dd id="buy-rest"></dd></div>
+            </dl>
+            <div class="shop-dialog-actions">
+                <button class="shop-btn btn-ghost" value="cancel">Cancelar</button>
+                <button class="shop-btn btn-gold" value="ok" id="buy-ok">Comprar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
 <script>
-function confirmPurchase(itemId, itemName, price) {
-    if (confirm(`¿Quieres comprar "${itemName}" por ${price} puntos?`)) {
-        postJSON(`/shop/buy/${itemId}`).then(data => {
+(function () {
+    const points = {{ current_user.points }};
+    const current = { bg: {{ (current_user.profile_bg or 'default.png') | tojson }}, border: {{ (current_user.profile_border or 'none') | tojson }} };
+    const dialog = document.getElementById('buy-dialog');
+    const myIcon = {{ (my_icon or default_icon) | tojson }};
+    let pending = null;
+
+    document.querySelectorAll('[data-buy]').forEach(btn => btn.addEventListener('click', () => {
+        const price = Number(btn.dataset.price);
+        pending = btn.dataset.buy;
+        document.getElementById('buy-name').textContent = btn.dataset.name;
+        document.getElementById('buy-price').textContent = price + ' pts';
+        document.getElementById('buy-rest').textContent = (points - price) + ' pts';
+        const media = document.getElementById('buy-media');
+        media.className = 'shop-dialog-media ' + (btn.dataset.kind === 'border' ? 'media-frame' : 'media-bg');
+        media.innerHTML = btn.dataset.kind === 'border'
+            ? `<div class="frame-preview"><img class="frame-preview-icon" src="${esc(myIcon)}" alt=""><img class="frame-preview-border" src="${esc(btn.dataset.img)}" alt=""></div>`
+            : `<img class="bg-preview" src="${esc(btn.dataset.img)}" alt="">`;
+        dialog.showModal();
+    }));
+
+    dialog.addEventListener('close', () => {
+        if (dialog.returnValue !== 'ok' || !pending) return;
+        postJSON(`/shop/buy/${pending}`).then(data => {
             if (data.success) {
-                document.getElementById('display-points').innerText = data.new_points;
+                document.getElementById('display-points').textContent = data.new_points;
                 showToast(data.message, 'success');
                 setTimeout(() => location.reload(), 900);
             } else {
                 showToast(data.message, 'error');
             }
         }).catch(() => showToast('Ocurrió un error en la conexión.', 'error'));
-    }
-}
-</script>
+    });
 
-<style>
-    .shop-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.5); border-color: #f0e6d2; }
-</style>
+    document.querySelectorAll('[data-equip]').forEach(btn => btn.addEventListener('click', () => {
+        const body = { bg: current.bg, border: current.border };
+        body[btn.dataset.equip === 'border' ? 'border' : 'bg'] = btn.dataset.file;
+        btn.disabled = true;
+        postJSON('/api/user/update-cosmetics', body).then(data => {
+            if (data.success) {
+                showToast('¡Equipado en tu perfil!', 'success');
+                setTimeout(() => location.reload(), 700);
+            } else {
+                showToast(data.message, 'error');
+                btn.disabled = false;
+            }
+        }).catch(() => { showToast('Ocurrió un error en la conexión.', 'error'); btn.disabled = false; });
+    }));
+})();
+</script>
 {% endblock %}
