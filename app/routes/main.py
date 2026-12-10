@@ -8,7 +8,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import func
 
 from app import db
-from app.constants import OPGG_LANES, ranking_score
+from app.constants import LANE_POOLS, OPGG_LANES, ranking_score
 from app.forms import ChangePasswordForm
 from app.models import NuzlockeRun, ShopItem, SoloMatch, User, utcnow
 from app.routes.auth import find_user
@@ -121,6 +121,7 @@ def summoner_profile(name, tag):
     ctx = dict(player=player, user=user, is_owner=is_owner, solo_data=solo_data, is_retoq=user.is_retoq,
                nuzlocke=None, nuzlocke_matches=[], nuzlocke_mvp=None, is_game_over=False, all_alive=False,
                nuzlocke_lane_img=lane_icon('FILL'), has_more_history=False,
+               lane_pools={lane: sorted(pool) for lane, pool in LANE_POOLS.items()},
                retoq_entry=retoq.active_entry(user) if user.is_retoq else None)
 
     run = None if user.is_retoq else user.active_run()

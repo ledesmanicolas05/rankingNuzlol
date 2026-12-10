@@ -261,14 +261,33 @@
     </div>
 </div>
 
-<div id="champ-modal" class="modal-overlay">
-    <div class="modal-lol-container">
-        <div class="modal-header"><h4 id="modal-title">SELECCIONA CAMPEÓN</h4><span class="close-btn" onclick="closeModal()">&times;</span></div>
-        <div class="search-container"><input type="text" id="champ-search-input" class="search-input-modal" placeholder="Buscar..." onkeyup="filterChampions()"></div>
-        <div id="champion-grid-scroll-area" class="scroll-area-modal"><div id="champion-grid" class="lol-champion-grid"></div></div>
+<div id="champ-modal" class="modal-overlay picker-overlay" onclick="if (event.target === this) closeModal()">
+    <div class="picker" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <header class="picker-head">
+            <div>
+                <p class="picker-eyebrow" id="picker-eyebrow">Nuzlocke</p>
+                <h4 class="picker-title" id="modal-title">Elegí un campeón</h4>
+            </div>
+            <button type="button" class="picker-close" onclick="closeModal()" aria-label="Cerrar">&times;</button>
+        </header>
+
+        <div class="picker-team" id="picker-team"></div>
+
+        <div class="picker-tools">
+            <label class="picker-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input type="search" id="champ-search-input" placeholder="Buscar campeón..." autocomplete="off" oninput="filterChampions()">
+            </label>
+            <div class="picker-chips" id="picker-chips"></div>
+        </div>
+
+        <div id="champion-grid-scroll-area" class="picker-scroll">
+            <p class="picker-count" id="picker-count"></p>
+            <div id="champion-grid" class="picker-grid"></div>
+            <p class="picker-empty" id="picker-empty" hidden>Ningún campeón coincide con la búsqueda.</p>
+        </div>
     </div>
 </div>
-
 
 <div id="confirm-modal" class="modal-overlay" style="z-index: 30000;">
     <div class="modal-lol-container" style="width: min(400px, 95vw); min-height: auto;">
@@ -499,48 +518,116 @@
             });
         });
     }
+    var lanePools = {{ lane_pools|tojson }};
+    var laneNames = { TOP: 'Top', JUNGLE: 'Jungla', MIDDLE: 'Mid', BOTTOM: 'ADC', SUPPORT: 'Soporte' };
+    var pickerFilter = 'ALL';
+    var pickerChips = [
+        ['ALL', 'Todos'], ['LANE', 'Tu línea'], ['Fighter', 'Luchador'], ['Tank', 'Tanque'],
+        ['Mage', 'Mago'], ['Assassin', 'Asesino'], ['Marksman', 'Tirador'], ['Support', 'Apoyo']
+    ];
+    function champImg(file) { return "https://ddragon.leagueoflegends.com/cdn/" + ddragonVersion + "/img/champion/" + file; }
+    function currentLane() {
+        var sel = document.getElementById('lane-select');
+        return sel ? sel.value : {{ (nuzlocke.lane if nuzlocke else '')|tojson }};
+    }
+    function openPicker(eyebrow, title) {
+        document.getElementById('picker-eyebrow').textContent = eyebrow;
+        document.getElementById('modal-title').textContent = title;
+        var search = document.getElementById('champ-search-input');
+        search.value = '';
+        pickerFilter = currentLane() ? 'LANE' : 'ALL';
+        renderPickerChips();
+        renderPickerTeam();
+        document.getElementById('champ-modal').style.display = 'flex';
+        filterChampions();
+        document.getElementById('champion-grid-scroll-area').scrollTop = 0;
+        if (window.matchMedia('(min-width: 769px)').matches) search.focus();
+    }
+    function renderPickerChips() {
+        var lane = currentLane();
+        var box = document.getElementById('picker-chips');
+        box.innerHTML = '';
+        pickerChips.forEach(function (c) {
+            if (c[0] === 'LANE' && !lanePools[lane]) return;
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'picker-chip' + (pickerFilter === c[0] ? ' is-active' : '');
+            b.textContent = c[0] === 'LANE' ? (laneNames[lane] || 'Tu línea') : c[1];
+            b.onclick = function () { pickerFilter = c[0]; renderPickerChips(); filterChampions(); };
+            box.appendChild(b);
+        });
+        var active = box.querySelector('.is-active');
+        if (active) box.scrollLeft = Math.max(0, active.offsetLeft - box.offsetLeft - 16);
+    }
+    function renderPickerTeam() {
+        var box = document.getElementById('picker-team');
+        if (mode !== 'SETUP') { box.hidden = true; return; }
+        box.hidden = false;
+        box.innerHTML = '';
+        for (var i = 1; i <= 6; i++) {
+            var val = document.getElementById('input-champ-' + i).value;
+            var slot = document.createElement('div');
+            slot.className = 'picker-slot' + (String(i) === String(currentSlot) ? ' is-current' : '') + (val ? ' is-filled' : '');
+            slot.innerHTML = val ? '<img src="' + esc(champImg(val + '.png')) + '" alt="">' : '<span>' + i + '</span>';
+            box.appendChild(slot);
+        }
+    }
     function openManualRecruit() {
         mode = "MANUAL_RECRUIT";
-        document.getElementById('champ-modal').style.display = 'flex';
-        document.getElementById('modal-title').innerText = "RECLUTAR (TIER UP)";
-        renderChampionGrid(globalChampionData);
+        openPicker('Premio de rango', 'Reclutá un campeón');
     }
     function openChampSelector(slotNum) {
         mode = "SETUP";
         currentSlot = slotNum;
         if (!document.getElementById('lane-select').value) { showToast("⚠️ Primero elige una línea.", 'warning'); return; }
         selectedChamps.clear();
-        for(var i=1; i<=6; i++) {
+        for (var i = 1; i <= 6; i++) {
             if (i != slotNum) {
-                var val = document.getElementById('input-champ-'+i).value;
-                if(val) selectedChamps.add(val);
+                var val = document.getElementById('input-champ-' + i).value;
+                if (val) selectedChamps.add(val);
             }
         }
-        document.getElementById('champ-modal').style.display = 'flex';
-        document.getElementById('modal-title').innerText = "Slot " + slotNum;
-        renderChampionGrid(globalChampionData);
+        openPicker('Nuzlocke · ' + (laneNames[currentLane()] || ''), 'Campeón ' + slotNum + ' de 6');
     }
     function renderChampionGrid(list) {
         var grid = document.getElementById('champion-grid');
-        grid.innerHTML = ''; 
-        list.forEach(champ => {
-            if (mode === "SETUP" && selectedChamps.has(champ.id)) return;
-            var div = document.createElement('div');
-            div.className = 'grid-champ-container';
-            div.onclick = function() { selectChamp(champ.id); };
-            var img = document.createElement('img');
-            img.className = 'grid-champ-img';
-            img.src = "https://ddragon.leagueoflegends.com/cdn/" + ddragonVersion + "/img/champion/" + champ.image.full;
-            var txt = document.createElement('div');
-            txt.className = 'grid-champ-name';
-            txt.innerText = champ.name;
-            div.appendChild(img); div.appendChild(txt); grid.appendChild(div);
+        grid.innerHTML = '';
+        var available = 0;
+        list.forEach(function (champ) {
+            var taken = mode === "SETUP" && selectedChamps.has(champ.id);
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'picker-champ' + (taken ? ' is-taken' : '');
+            b.disabled = taken;
+            b.title = taken ? champ.name + ' ya está en tu equipo' : champ.name;
+            b.innerHTML = '<span class="picker-champ-frame"><img loading="lazy" alt="" src="' + esc(champImg(champ.image.full)) + '">'
+                + (taken ? '<span class="picker-champ-badge">En equipo</span>' : '') + '</span>'
+                + '<span class="picker-champ-name">' + esc(champ.name) + '</span>';
+            if (!taken) { b.onclick = function () { selectChamp(champ.id); }; available++; }
+            grid.appendChild(b);
         });
+        document.getElementById('picker-empty').hidden = list.length > 0;
+        document.getElementById('picker-count').textContent = list.length ? available + (available === 1 ? ' campeón' : ' campeones') : '';
     }
     function filterChampions() {
-        var txt = document.getElementById('champ-search-input').value.toLowerCase();
-        renderChampionGrid(globalChampionData.filter(c => c.name.toLowerCase().includes(txt)));
+        var txt = document.getElementById('champ-search-input').value.trim().toLowerCase();
+        var pool = lanePools[currentLane()] || [];
+        renderChampionGrid(globalChampionData.filter(function (c) {
+            if (txt && !c.name.toLowerCase().includes(txt)) return false;
+            if (pickerFilter === 'LANE') return pool.indexOf(c.id) !== -1;
+            if (pickerFilter !== 'ALL') return (c.tags || []).indexOf(pickerFilter) !== -1;
+            return true;
+        }));
     }
+    document.addEventListener('keydown', function (e) {
+        var modal = document.getElementById('champ-modal');
+        if (!modal || modal.style.display !== 'flex') return;
+        if (e.key === 'Escape') closeModal();
+        if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'champ-search-input') {
+            var first = document.querySelector('#champion-grid .picker-champ:not(:disabled)');
+            if (first) first.click();
+        }
+    });
     function selectChamp(champId) {
         if (mode === "MANUAL_RECRUIT") {
             showConfirm("¿Quieres reclutar a " + champId + "?", function() {
@@ -551,9 +638,9 @@
         }
         var input = document.getElementById('input-champ-' + currentSlot);
         if(input.value) selectedChamps.delete(input.value);
-        input.value = champId; 
-        var slotImg = document.getElementById('img-slot-' + currentSlot); 
-        slotImg.src = "https://ddragon.leagueoflegends.com/cdn/" + ddragonVersion + "/img/champion/" + champId + ".png";
+        input.value = champId;
+        var slotImg = document.getElementById('img-slot-' + currentSlot);
+        slotImg.src = champImg(champId + ".png");
         slotImg.style.display = 'block';
         document.querySelector('#slot-' + currentSlot + ' .slot-placeholder').style.display = 'none';
         closeModal();
