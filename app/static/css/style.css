@@ -1037,23 +1037,13 @@ body.mode-retoq .picker { border-color: var(--gold-secondary); }
 .txt-loss { color: #e84057; }
 .txt-gold { color: var(--gold-primary); }
 
+/* Full-width runes bar (original look); only spacing and focus are tuned here. */
 .profile-tabs-section { margin-top: 28px; }
-.tabs-buttons {
-    gap: 6px; padding: 6px; width: fit-content; max-width: calc(100% - 24px); margin: 0 auto;
-    background: rgba(1, 10, 19, 0.7); background-image: none; border: 1px solid var(--border-color);
-}
-.tab-btn {
-    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 34px; letter-spacing: 0;
-    border: 1px solid transparent; transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-.tab-btn:hover { background: rgba(200, 170, 110, 0.06); }
-.tab-btn.active { background: linear-gradient(180deg, rgba(200, 170, 110, 0.18), rgba(200, 170, 110, 0.05)); border-color: var(--gold-border); text-shadow: none; }
-.tab-btn.active::after { display: none; }
-.tab-label { font-size: 1.05rem; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: inherit; }
-.tab-meta { font-size: 0.68rem; font-weight: 600; letter-spacing: 1px; color: #8c9199; text-transform: none; }
-.tab-btn.active .tab-label { color: var(--gold-primary); }
-.tab-btn.active .tab-meta { color: var(--text-muted); }
-.tab-btn:focus-visible { outline: 2px solid var(--text-main); outline-offset: 2px; }
+.tab-btn { padding: 6px 4px; transition: color 0.2s ease, text-shadow 0.2s ease; }
+.tab-btn:hover { color: var(--text-main); }
+.tab-label { letter-spacing: inherit; }
+.tab-meta { display: none; }
+.tab-btn:focus-visible { outline: 2px solid var(--text-main); outline-offset: 4px; }
 
 .history-block { max-width: 900px; margin: 36px auto 0; text-align: left; }
 .history-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 1px solid var(--border-color); }
@@ -1103,10 +1093,6 @@ body.mode-retoq .picker { border-color: var(--gold-secondary); }
     .rank-crest { width: 48px; height: 48px; }
     .rank-card-tier { font-size: 1.1rem; }
     .profile-tabs-section { margin-top: 20px; }
-    .tabs-buttons { gap: 4px; padding: 4px; width: calc(100% - 24px); }
-    .tab-btn { flex: 1; padding: 8px 4px; }
-    .tab-label { font-size: 0.85rem; letter-spacing: 1.5px; }
-    .tab-meta { display: none; }
     .history-block { margin-top: 24px; }
     .history-summary { gap: 12px 20px; padding: 12px 14px; }
     .match-card { grid-template-columns: 1fr auto; gap: 10px 12px; padding: 10px 12px; }
