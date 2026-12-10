@@ -1101,3 +1101,8 @@ body.mode-retoq .picker { border-color: var(--gold-secondary); }
     .match-items { grid-column: 1 / -1; justify-content: flex-start; flex-basis: auto; }
     .champ-img-box img { width: 40px; height: 40px; }
 }
+
+/* Hero side panels: name on one line, detail (wins / lane) below it. */
+.hero-text { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hero-title, .hero-subtitle { display: block; }
+.hero-subtitle { color: var(--gold-primary); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.5px; }
