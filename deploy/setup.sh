@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # One-time setup on a fresh Ubuntu 22.04/24.04 VM (Oracle Cloud Always Free).
-# Usage: bash setup.sh
+# Usage: bash /opt/nuzlol/deploy/setup.sh  (see DEPLOY.md for the deploy key step)
 set -euo pipefail
 
-REPO_URL="${REPO_URL:-https://github.com/ledesmanicolas05/rankingNuzlol.git}"
+REPO_URL="${REPO_URL:-git@github.com:ledesmanicolas05/rankingNuzlol.git}"
 BRANCH="${BRANCH:-main}"
 APP_DIR=/opt/nuzlol
 

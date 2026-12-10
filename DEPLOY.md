@@ -35,11 +35,20 @@ Desde PowerShell en tu PC:
 ssh -i C:\ruta\a\tu-clave.key ubuntu@IP_PUBLICA
 ```
 
-Ya dentro de la VM:
+Ya dentro de la VM. Como el repositorio es **privado**, primero le das a la VM una clave de solo lectura (deploy key):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ledesmanicolas05/rankingNuzlol/main/deploy/setup.sh -o setup.sh
-bash setup.sh
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
+cat ~/.ssh/id_ed25519.pub
+```
+
+Copia la línea que se imprime. En GitHub entra al repo → **Settings → Deploy keys → Add deploy key**, pégala con el título `oracle-vm` y **no** marques "Allow write access". Después, en la VM:
+
+```bash
+ssh-keyscan github.com >> ~/.ssh/known_hosts
+sudo mkdir -p /opt/nuzlol && sudo chown ubuntu /opt/nuzlol
+git clone git@github.com:ledesmanicolas05/rankingNuzlol.git /opt/nuzlol
+bash /opt/nuzlol/deploy/setup.sh
 ```
 
 La primera vez el script se detiene y te pide editar el archivo `.env`:
@@ -51,12 +60,12 @@ nano /opt/nuzlol/.env
 Completa `DATABASE_URL` (del paso 1) y `RIOT_API_KEY` (tu key personal). `SECRET_KEY` ya viene generada. Guarda con `Ctrl+O`, `Enter` y `Ctrl+X`, y vuelve a correr el script:
 
 ```bash
-bash setup.sh
+bash /opt/nuzlol/deploy/setup.sh
 ```
 
 Al final imprime la URL pública, por ejemplo `https://129-151-10-20.sslip.io`. Ese es el link para compartir con tus amigos.
 
-Si tienes un dominio propio, apúntalo a la IP de la VM y corre `DOMAIN=tudominio.com bash setup.sh`.
+Si tienes un dominio propio, apúntalo a la IP de la VM y corre `DOMAIN=tudominio.com bash /opt/nuzlol/deploy/setup.sh`.
 
 ## 4. Actualizar después de cambios en GitHub
 
