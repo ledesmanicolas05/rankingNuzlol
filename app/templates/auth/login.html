@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% include "auth/_form_errors.html" %}
 <div class="auth-container">
     <div class="auth-box">
         <h2>Iniciar Sesión</h2>
@@ -19,7 +20,7 @@
 
             <div class="form-group">
                 {{ form.password.label(class="form-label") }}
-                {{ form.password(class="form-input") }}
+                {{ form.password(class="form-input", autocomplete="current-password") }}
             </div>
 
             <div class="form-check">

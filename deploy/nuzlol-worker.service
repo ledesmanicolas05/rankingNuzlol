@@ -1,0 +1,16 @@
+[Unit]
+Description=rankingNuzlol background radar (Riot sync + Reto-Q)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/nuzlol
+EnvironmentFile=/opt/nuzlol/.env
+Environment=FLASK_APP=run.py
+ExecStart=/opt/nuzlol/venv/bin/flask worker
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

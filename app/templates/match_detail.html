@@ -17,7 +17,7 @@
                 EQUIPO AZUL {% if match.win %}(VICTORIA){% endif %}
             </div>
             
-            <table class="match-table">
+            <div class="table-scroll-wrapper"><table class="match-table">
                 <thead>
                     <tr>
                         <th class="col-champ">Campeón</th>
@@ -50,9 +50,7 @@
                         </td>
                         
                         <td class="col-name">
-                            <a href="{{ url_for('main.summoner_profile', name=p.name, tag=p.tag) }}">
-                                {{ p.name }} <span class="tag">#{{ p.tag }}</span>
-                            </a>
+                            {% if p.registered %}<a href="{{ url_for('main.summoner_profile', name=p.name, tag=p.tag) }}">{{ p.name }} <span class="tag">#{{ p.tag }}</span></a>{% else %}<span class="unregistered-name">{{ p.name }} <span class="tag">#{{ p.tag }}</span></span>{% endif %}
                         </td>
                         
                         <td class="col-kda">
@@ -65,7 +63,7 @@
                         <td class="col-damage">
                             <div class="dmg-bar-container">
                                 <span class="dmg-num">{{ p.damage }}</span>
-                                <div class="dmg-bar-fill"></div>
+                                <div class="dmg-bar-track"><div class="dmg-bar-fill" style="width: {{ p.damage_pct }}%"></div></div>
                             </div>
                         </td>
                         
@@ -78,7 +76,7 @@
                                 {% for item in p.inventory %}
                                     <div class="item-square">
                                         {% if item > 0 %}
-                                        <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/item/{{ item }}.png">
+                                        <img src="{{ item_img(item) }}" alt="" loading="lazy">
                                         {% endif %}
                                     </div>
                                 {% endfor %}
@@ -87,7 +85,7 @@
                     </tr>
                     {% endfor %}
                 </tbody>
-            </table>
+            </table></div>
         </div>
 
         <div class="team-table-container red-container">
@@ -95,7 +93,7 @@
                 EQUIPO ROJO {% if not match.win %}(VICTORIA){% endif %}
             </div>
             
-            <table class="match-table">
+            <div class="table-scroll-wrapper"><table class="match-table">
                 <thead>
                     <tr>
                         <th class="col-champ">Campeón</th>
@@ -126,9 +124,7 @@
                             </div>
                         </td>
                         <td class="col-name">
-                            <a href="{{ url_for('main.summoner_profile', name=p.name, tag=p.tag) }}">
-                                {{ p.name }} <span class="tag">#{{ p.tag }}</span>
-                            </a>
+                            {% if p.registered %}<a href="{{ url_for('main.summoner_profile', name=p.name, tag=p.tag) }}">{{ p.name }} <span class="tag">#{{ p.tag }}</span></a>{% else %}<span class="unregistered-name">{{ p.name }} <span class="tag">#{{ p.tag }}</span></span>{% endif %}
                         </td>
                         <td class="col-kda">
                             <div class="kda-box">
@@ -139,7 +135,7 @@
                         <td class="col-damage">
                             <div class="dmg-bar-container">
                                 <span class="dmg-num">{{ p.damage }}</span>
-                                <div class="dmg-bar-fill red-fill"></div>
+                                <div class="dmg-bar-track"><div class="dmg-bar-fill" style="width: {{ p.damage_pct }}%"></div></div>
                             </div>
                         </td>
                         <td class="col-cs">{{ p.cs }}</td>
@@ -150,7 +146,7 @@
                                 {% for item in p.inventory %}
                                     <div class="item-square">
                                         {% if item > 0 %}
-                                        <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/item/{{ item }}.png">
+                                        <img src="{{ item_img(item) }}" alt="" loading="lazy">
                                         {% endif %}
                                     </div>
                                 {% endfor %}
@@ -159,7 +155,7 @@
                     </tr>
                     {% endfor %}
                 </tbody>
-            </table>
+            </table></div>
         </div>
 
     </div>

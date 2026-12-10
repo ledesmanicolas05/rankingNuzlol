@@ -1,0 +1,36 @@
+from flask_login import current_user
+
+from app.config import Config
+from app.services.riot_api import ddragon
+
+
+def lane_icon(lane):
+    return Config.LANE_ICONS.get((lane or 'FILL').upper(), Config.LANE_ICONS['FILL'])
+
+
+def register_template_helpers(app):
+    @app.context_processor
+    def inject_globals():
+        icon = None
+        if current_user.is_authenticated and current_user.profile_cache:
+            icon = current_user.profile_cache.data.get('icon')
+        return {
+            'ddragon_version': ddragon.get_version(),
+            'default_icon': ddragon.profile_icon(29),
+            'my_icon': icon,
+            'lane_icon': lane_icon,
+            'item_img': ddragon.item_img,
+            'champion_img': ddragon.champion_img,
+        }
+
+    @app.errorhandler(404)
+    def not_found(_):
+        from flask import render_template
+        return render_template('error.html', code=404, message='No encontramos lo que buscabas.'), 404
+
+    @app.errorhandler(500)
+    def server_error(_):
+        from flask import render_template
+        from app import db
+        db.session.rollback()
+        return render_template('error.html', code=500, message='Algo salió mal. Intenta de nuevo en un rato.'), 500

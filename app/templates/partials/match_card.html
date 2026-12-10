@@ -9,7 +9,7 @@
     
         <div class="match-champ">
             <div class="champ-img-box">
-                <img src="{{ match.champion_img }}" alt="{{ match.champion_name }}">
+                <img src="{{ match.champion_img }}" alt="{{ match.champion_name }}" loading="lazy">
             </div>
             <span class="champ-name">{{ match.champion_name }}</span>
         </div>
@@ -23,7 +23,7 @@
             {% for item in match.inventory %}
                 <div class="item-box">
                     {% if item > 0 %}
-                    <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/item/{{ item }}.png">
+                    <img src="{{ item_img(item) }}" alt="" loading="lazy">
                     {% endif %}
                 </div>
             {% endfor %}

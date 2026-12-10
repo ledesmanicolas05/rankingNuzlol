@@ -1,20 +1,28 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, BooleanField, SubmitField
-from wtforms.validators import DataRequired, EqualTo
+from wtforms import BooleanField, PasswordField, StringField, SubmitField
+from wtforms.validators import DataRequired, EqualTo, Length
+
 
 class LoginForm(FlaskForm):
-    riot_name = StringField('Riot Name (Ej: Kanye west)', validators=[DataRequired()])
-    riot_tag = StringField('Tag (Ej: souls)', validators=[DataRequired()])
+    riot_name = StringField('Riot Name', validators=[DataRequired(), Length(max=100)])
+    riot_tag = StringField('Tag', validators=[DataRequired(), Length(max=10)])
     password = PasswordField('Contraseña', validators=[DataRequired()])
     remember_me = BooleanField('Recordarme')
     submit = SubmitField('Ingresar')
 
+
 class RegistrationForm(FlaskForm):
-    riot_name = StringField('Riot Name', validators=[DataRequired()])
-    riot_tag = StringField('Tag (#)', validators=[DataRequired()])
-    password = PasswordField('Contraseña', validators=[DataRequired()])
-    confirm_password = PasswordField('Repetir Contraseña', validators=[DataRequired(), EqualTo('password')])
+    riot_name = StringField('Riot Name', validators=[DataRequired(), Length(max=100)])
+    riot_tag = StringField('Tag', validators=[DataRequired(), Length(max=10)])
+    password = PasswordField('Contraseña', validators=[
+        DataRequired(), Length(min=6, message='Mínimo 6 caracteres.')])
+    confirm_password = PasswordField('Repetir Contraseña', validators=[
+        DataRequired(), EqualTo('password', message='Las contraseñas no coinciden.')])
     submit = SubmitField('Registrarse')
-    
-    # Eliminamos validate_username porque ya no existe esa columna.
-    # La validación la haremos en la ruta para comprobar nombre+tag juntos.
+
+
+class ChangePasswordForm(FlaskForm):
+    new_password = PasswordField('Nueva contraseña', validators=[
+        DataRequired(), Length(min=6, message='Mínimo 6 caracteres.')])
+    confirm_password = PasswordField('Confirmar contraseña', validators=[
+        DataRequired(), EqualTo('new_password', message='Las contraseñas no coinciden.')])

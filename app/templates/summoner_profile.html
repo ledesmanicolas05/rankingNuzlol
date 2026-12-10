@@ -3,7 +3,7 @@
 {% block title %}Perfil {{ player.nombre_corto }} - {{ 'RetoQ' if is_retoq else 'Nuzlol' }}{% endblock %}
 
 {% block content %}
-<input type="hidden" id="data-nuz-mvp-img" value="{{ nuzlocke_mvp.img if nuzlocke_mvp else 'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/29.png' }}">
+<input type="hidden" id="data-nuz-mvp-img" value="{{ nuzlocke_mvp.img if nuzlocke_mvp else default_icon }}">
 <input type="hidden" id="data-nuz-mvp-name" value="{{ nuzlocke_mvp.name if nuzlocke_mvp else '---' }}">
 <input type="hidden" id="data-nuz-mvp-sub" value="{{ nuzlocke_mvp.wins ~ ' Victorias' if nuzlocke_mvp else 'Sin victorias' }}">
 <input type="hidden" id="data-nuz-role-img" value="{{ nuzlocke_lane_img }}">
@@ -18,14 +18,13 @@
 <input type="hidden" id="data-solo-role-sub" value="{{ solo_data.main_role_name }}">
 
 
-{% set bg_file = player.profile_bg if player.profile_bg else 'default.png' %}
-<div class="profile-hero" style="background-image: url('/static/img/bgs/{{ bg_file }}');">
+<div class="profile-hero" style="background-image: url('{{ url_for('static', filename='img/bgs/' ~ player.profile_bg) }}');">
     
     <div class="hero-side">
         {% if nuzlocke or solo_data %}
             <div class="hero-img-wrapper">
                 <img id="header-left-img" class="slot-item" 
-                     src="{{ solo_data.main_champ_img if is_retoq else (nuzlocke_mvp.img if nuzlocke_mvp else 'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/29.png') }}" 
+                     src="{{ solo_data.main_champ_img if is_retoq else (nuzlocke_mvp.img if nuzlocke_mvp else default_icon) }}" 
                      alt="Left Icon">
             </div>
             <div class="hero-text">
@@ -42,15 +41,23 @@
     <div class="hero-center">
         <div class="main-profile-wrapper">
             {% if player.profile_border and player.profile_border != 'none' %}
-                <img src="/static/img/borders/{{ player.profile_border }}" class="summoner-border-overlay">
+                <img src="{{ url_for('static', filename='img/borders/' ~ player.profile_border) }}" class="summoner-border-overlay" alt="">
             {% endif %}
             <img src="{{ player.icon }}" alt="Icono" class="profile-icon-large">
         </div>
         <h1 class="profile-name">
             {{ player.nombre_corto }} <span class="profile-tag">#{{ player.tag }}</span>
         </h1>
-        {% if is_retoq %}
-            <div style="margin-top: 10px; color: #c8aa6e; font-weight: bold; letter-spacing: 2px; font-size: 0.9em;">JUGADOR RETOQ</div>
+        <div class="profile-meta">
+            <span>Nivel {{ player.level }}</span>
+            {% if player.is_live %}<span class="live-pill"><span class="live-dot"></span> EN PARTIDA</span>{% endif %}
+            {% if is_retoq %}<span class="retoq-pill">JUGADOR RETO-Q{% if retoq_entry and retoq_entry.is_banned %} · ELIMINADO{% endif %}</span>{% endif %}
+        </div>
+        {% if current_user.is_authenticated %}
+        <form method="post" action="{{ url_for('main.refresh_summoner', user_id=user.id) }}" class="refresh-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-hextech btn-small"><i class="fa-solid fa-rotate"></i> Actualizar</button>
+        </form>
         {% endif %}
     </div>
 
@@ -111,7 +118,8 @@
                     </div>
                 {% else %}
                     <div style="margin-bottom: 20px;">
-                        <h2 style="color: #c8aa6e; letter-spacing: 2px;">DESAFÍO EN CURSO</h2>
+                        <h2 class="challenge-title">DESAFÍO EN CURSO</h2>
+                        {% if nuzlocke.is_paused %}<div class="paused-note">⏸ Radar en pausa: las partidas Flex no cuentan.</div>{% endif %}
                         {% if is_owner %}
                             {% if nuzlocke.reward_division %}
                                 <div class="revive-banner" style="border-color: #4c9eff; color: #4c9eff; background: rgba(76, 158, 255, 0.1);" onclick="openRoulette()">
@@ -137,16 +145,13 @@
             
                 <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 20px;">
                     {% if nuzlocke %}
-                        {% set opgg_lanes = {'TOP': 'top', 'JUNGLE': 'jungle', 'MID': 'mid', 'MIDDLE': 'mid', 'BOTTOM': 'adc', 'SUPPORT': 'support'} %}
-                        {% set lane_url = opgg_lanes.get(nuzlocke.lane.upper(), 'jungle') %}
 
                         {% for champ in nuzlocke.champions %}
                         <div style="display: flex; flex-direction: column; align-items: center; width: 80px;">
                             <div class="champ-frame {{ 'status-alive' if champ.is_alive else 'status-dead' }}">
-                                <a href="https://www.op.gg/champions/{{ champ.champion_id.lower() }}/build/{{ lane_url }}" target="_blank">
-                                    <img src="https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/{{ champ.champion_id }}.png" 
-                                         class="{{ '' if champ.is_alive else 'img-dead' }}" 
-                                         style="cursor: pointer;">
+                                <a href="https://www.op.gg/champions/{{ champ.champion_id.lower() }}/build/{{ nuzlocke.opgg_lane }}" target="_blank" rel="noopener">
+                                    <img src="{{ champion_img(champ.champion_id) }}" alt="{{ champ.champion_id }}"
+                                         class="{{ '' if champ.is_alive else 'img-dead' }}">
                                 </a>
                             </div>
                         
@@ -155,7 +160,7 @@
                             </p>
                         
                             {% if is_owner and not champ.is_alive and nuzlocke.reward_tier %}
-                                <button class="btn-revive-action" onclick="useRevive('{{ champ.champion_id }}')">
+                                <button class="btn-revive-action" onclick="useRevive({{ champ.champion_id|tojson|forceescape }})">
                                     REVIVIR
                                 </button>
                             {% endif %}
@@ -186,7 +191,7 @@
                             <div class="empty-msg">No se encontraron partidas recientes en Flex.</div>
                         {% endif %}
                     </div>
-                    {% if nuzlocke_matches|length >= 10 %}
+                    {% if has_more_history %}
                     <div style="text-align: center; margin-top: 20px;">
                         <button id="btn-load-more" onclick="loadMoreHistory()" class="btn-load-more">▼ VER MÁS ANTIGUAS</button>
                     </div>
@@ -264,10 +269,9 @@
     </div>
 </div>
 
-<div id="toast-container"></div>
 
 <div id="confirm-modal" class="modal-overlay" style="z-index: 30000;">
-    <div class="modal-lol-container" style="width: 400px; min-height: auto;">
+    <div class="modal-lol-container" style="width: min(400px, 95vw); min-height: auto;">
         <div class="modal-header"><h4 id="confirm-title" style="margin:0; color:#c8aa6e;">CONFIRMACIÓN</h4></div>
         <div class="confirm-content">
             <p id="confirm-message" style="color: #f0e6d2; font-size: 1.1em;">¿Estás seguro?</p>
@@ -285,24 +289,14 @@
     var selectedChamps = new Set(); 
     var globalChampionData = []; 
     var mode = "SETUP"; 
-    var ddragonVersion = "15.24.1"; 
+    var ddragonVersion = {{ ddragon_version|tojson }};
+    var profileUserId = {{ user.id }};
     var rouletteItems = [];
     var winnerData = null;
     var winnerIndex = 0;
     var areAllAlive = "{{ 'true' if all_alive else 'false' }}" === "true";
     var isRetoQ = "{{ 'true' if is_retoq else 'false' }}" === "true";
 
-    // ... Funciones de Toast y Confirm ...
-    function showToast(msg, type='warning') {
-        const container = document.getElementById('toast-container');
-        const toast = document.createElement('div');
-        toast.className = `lol-toast ${type}`;
-        let icon = '⚠️'; if(type==='success') icon = '✅'; if(type==='error') icon = '❌';
-        toast.innerHTML = `<span>${icon}</span> <span>${msg}</span>`;
-        container.appendChild(toast);
-        requestAnimationFrame(() => toast.classList.add('show'));
-        setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3000);
-    }
 
     let onConfirmCallback = null;
     function showConfirm(msg, callback) {
@@ -414,6 +408,10 @@
         if (areAllAlive) openManualRecruit();
         else showToast('Tienes campeones muertos. Usa los botones de REVIVIR.', 'error');
     }
+    // Offset that centres a 120px card (140px pitch) under the pointer.
+    function rouletteCenter() {
+        return document.querySelector('.roulette-container').clientWidth / 2 - 60;
+    }
     function openRoulette() {
         document.getElementById('roulette-modal').style.display = 'flex';
         document.getElementById('btn-spin').style.display = 'block';
@@ -424,23 +422,23 @@
     }
     function spinRoulette() {
         document.getElementById('btn-spin').style.display = 'none';
-        fetch('/nuzlocke/roulette-data').then(res => res.json()).then(data => {
-            if(!data.success) { showToast(data.message, 'error'); return; }
+        postJSON('/nuzlocke/roulette/spin').then(data => {
+            if(!data.success) { showToast(data.message, 'error'); closeModal(); return; }
             rouletteItems = data.items;
             winnerIndex = data.winner_index;
             winnerData = data.winner_data;
             const track = document.getElementById('roulette-track');
             track.innerHTML = '';
             track.style.transition = 'none';
-            track.style.transform = 'translateX(340px)';
+            track.style.transform = `translateX(${rouletteCenter()}px)`;
             rouletteItems.forEach(item => {
                 const card = document.createElement('div');
                 card.className = 'roulette-card';
-                card.innerHTML = `<img src="${item.img}">`;
+                const img = document.createElement('img'); img.src = item.img; img.alt = item.id; card.appendChild(img);
                 track.appendChild(card);
             });
             setTimeout(() => {
-                const stopPos = 340 - (winnerIndex * 140);
+                const stopPos = rouletteCenter() - (winnerIndex * 140);
                 track.style.transition = 'transform 5s cubic-bezier(0.1, 0.7, 0.1, 1)';
                 track.style.transform = `translateX(${stopPos}px)`;
                 setTimeout(() => {
@@ -454,10 +452,7 @@
     }
     function confirmRouletteAdd() {
         if(!winnerData) return;
-        fetch('/nuzlocke/confirm-roulette', {
-            method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ champion_id: winnerData.id })
-        }).then(res => res.json()).then(d => { if(d.success) window.location.reload(); });
+        postJSON('/nuzlocke/roulette/accept').then(d => { if(d.success) window.location.reload(); else showToast(d.message, 'error'); });
     }
     function startGamble() {
         showConfirm("¿Seguro que quieres arriesgar? Si sale NO, pierdes el premio.", function() {
@@ -465,10 +460,12 @@
             document.getElementById('btn-roll').style.display = 'none';
             const track = document.getElementById('roulette-track');
             track.style.transition = 'none';
-            track.style.transform = 'translateX(340px)';
+            track.style.transform = `translateX(${rouletteCenter()}px)`;
             track.innerHTML = '';
-            const result = Math.random() < 0.5 ? 'YES' : 'NO';
-            const gambleIndex = 40; 
+            postJSON('/nuzlocke/roulette/gamble').then(resp => {
+            if (!resp.success) { showToast(resp.message, 'error'); return; }
+            const result = resp.result;
+            const gambleIndex = 40;
             for(let i=0; i<60; i++) {
                 const card = document.createElement('div');
                 card.className = 'roulette-card yes-no-card';
@@ -479,7 +476,7 @@
                 track.appendChild(card);
             }
             setTimeout(() => {
-                const stopPos = 340 - (gambleIndex * 140);
+                const stopPos = rouletteCenter() - (gambleIndex * 140);
                 track.style.transition = 'transform 4s cubic-bezier(0.1, 0.7, 0.1, 1)';
                 track.style.transform = `translateX(${stopPos}px)`;
                 setTimeout(() => {
@@ -494,11 +491,12 @@
                     } else {
                         setTimeout(() => {
                             showToast("¡PERDISTE! El premio se ha ido.", 'error');
-                            fetch('/nuzlocke/lose-roulette', {method:'POST'}).then(() => window.location.reload());
+                            setTimeout(() => window.location.reload(), 1200);
                         }, 1500);
                     }
                 }, 4000);
             }, 50);
+            });
         });
     }
     function openManualRecruit() {
@@ -546,10 +544,8 @@
     function selectChamp(champId) {
         if (mode === "MANUAL_RECRUIT") {
             showConfirm("¿Quieres reclutar a " + champId + "?", function() {
-                fetch('/nuzlocke/recruit-manual', {
-                    method: 'POST', headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ champion_id: champId })
-                }).then(res => res.json()).then(d => { if(d.success) window.location.reload(); else showToast(d.message, 'error'); });
+                postJSON('/nuzlocke/recruit', { champion_id: champId })
+                    .then(d => { if(d.success) window.location.reload(); else showToast(d.message, 'error'); });
             });
             return;
         }
@@ -607,20 +603,20 @@ function checkCompletion() {
     function saveNuzlol() {
         var l = document.getElementById('lane-select').value;
         var c = []; for(var i=1; i<=6; i++) c.push(document.getElementById('input-champ-'+i).value);
-        fetch('/nuzlocke/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({lane:l, champions:c})})
-        .then(res => res.json()).then(d => { if(d.success) window.location.reload(); });
+        postJSON('/nuzlocke/start', {lane: l, champions: c})
+            .then(d => { if(d.success) window.location.reload(); else showToast(d.message, 'error'); });
     }
-    function resetNuzlocke() { showConfirm("¿Estás seguro de REINICIAR el Nuzlocke? Perderás el progreso actual.", function() { fetch('/nuzlocke/reset', {method:'POST'}).then(() => window.location.reload()); }); }
+    function resetNuzlocke() { showConfirm("¿Estás seguro de REINICIAR el Nuzlocke? Perderás el progreso actual.", function() { postJSON('/nuzlocke/reset').then(() => window.location.reload()); }); }
     function useRevive(id) {
         showConfirm("¿Gastar el premio de Rango para REVIVIR a " + id + "?", function() {
-            fetch('/nuzlocke/revive', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({champion_id:id})}).then(res => res.json()).then(d => { if(d.success) window.location.reload(); });
+            postJSON('/nuzlocke/revive', {champion_id: id}).then(d => { if(d.success) window.location.reload(); else showToast(d.message, 'error'); });
         });
     }
     var historyPage = 1;
     function loadMoreHistory() {
         var btn = document.getElementById('btn-load-more');
         btn.innerText = "Cargando...";
-        fetch('/nuzlocke/history/' + historyPage).then(res => res.json()).then(data => {
+        fetch('/nuzlocke/history/' + profileUserId + '/' + historyPage).then(res => res.json()).then(data => {
             if (data.html) {
                 document.getElementById('match-list-container').insertAdjacentHTML('beforeend', data.html);
                 historyPage++;

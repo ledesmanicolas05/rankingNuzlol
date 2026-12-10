@@ -3,207 +3,136 @@
 {% block title %}Ranking - LoL Nuzlocke{% endblock %}
 
 {% block content %}
-<div class="ranking-container" style="max-width: 1400px; margin: 0 auto;">
-    
-<div class="ranking-header-container">
-    <div class="tabs-wrapper">
-        <button class="rank-tab-btn" onclick="setTab('FLEX')">FLEX</button>
-        <button class="rank-tab-btn active" onclick="setTab('NUZLOL')">NUZLOL</button>
-        <button class="rank-tab-btn" onclick="setTab('SOLO')">SOLO/DUO</button>
+<section class="ranking-container">
+    <div class="ranking-header-container">
+        <div class="tabs-wrapper" role="tablist">
+            <button class="rank-tab-btn" data-tab="FLEX" role="tab">Flex</button>
+            <button class="rank-tab-btn active" data-tab="NUZLOL" role="tab">Nuzlol</button>
+            <button class="rank-tab-btn" data-tab="SOLO" role="tab">Solo/Duo</button>
+        </div>
+        <div class="search-wrapper">
+            <input type="search" placeholder="Filtrar invocador..." id="table-filter" aria-label="Filtrar invocador">
+            <i class="fa-solid fa-filter search-icon" aria-hidden="true"></i>
+        </div>
     </div>
-    
-    <div class="search-wrapper">
-        <input type="text" placeholder="Filtrar invocador..." id="table-filter" onkeyup="filterTable()">
-        <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-    </div>
-</div>
 
     <div class="table-scroll-wrapper">
         <table class="ranking-table">
-            <thead id="ranking-head">
-                </thead>
-            <tbody id="ranking-body">
-                </tbody>
+            <thead id="ranking-head"></thead>
+            <tbody id="ranking-body"></tbody>
         </table>
     </div>
-    
+
     <div id="loading" class="loading-spinner">
         <div class="spinner"></div>
         <p>Cargando datos...</p>
     </div>
-</div>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <script>
     let globalData = [];
-    let currentTab = 'NUZLOL'; // Pestaña por defecto
+    let currentTab = 'NUZLOL';
+    const REFRESH_MS = 30000;
 
-    document.addEventListener('DOMContentLoaded', function() {
-        fetchData();
-        setInterval(fetchData, 10000); // Actualizar cada 10s
-    });
-
-    // 1. CAMBIAR PESTAÑA
-    function setTab(tabName) {
-        currentTab = tabName;
-        // Actualizar botones visualmente
-        document.querySelectorAll('.rank-tab-btn').forEach(btn => {
-            if(btn.innerText.includes(tabName)) btn.classList.add('active');
-            else btn.classList.remove('active');
-        });
+    document.querySelectorAll('.rank-tab-btn').forEach(btn => btn.addEventListener('click', () => {
+        currentTab = btn.dataset.tab;
+        document.querySelectorAll('.rank-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
         renderTable();
-    }
+    }));
+    document.getElementById('table-filter').addEventListener('input', renderTable);
 
-    // 2. OBTENER DATOS
     async function fetchData() {
+        if (document.hidden) return;
         try {
             const response = await fetch('/api/data');
             if (!response.ok) return;
-            const data = await response.json();
-            if (Array.isArray(data)) {
-                globalData = data;
-                document.getElementById('loading').style.display = 'none';
-                renderTable();
-            }
+            globalData = await response.json();
+            document.getElementById('loading').style.display = 'none';
+            renderTable();
         } catch (err) { console.error(err); }
     }
+    fetchData();
+    setInterval(fetchData, REFRESH_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchData(); });
 
-    // 3. RENDERIZAR TABLA SEGÚN PESTAÑA
-    function renderTable() {
-        const thead = document.getElementById('ranking-head');
-        const tbody = document.getElementById('ranking-body');
-        tbody.innerHTML = ''; // Limpiar
-
-        // Filtrado de búsqueda
-        const filterTxt = document.getElementById('table-filter').value.toLowerCase();
-        const filteredData = globalData.filter(p => p.nombre_corto.toLowerCase().includes(filterTxt));
-
- if (currentTab === 'NUZLOL') {
-            // --- HEADER NUZLOL ---
-            thead.innerHTML = `
-                <tr>
-                    <th style="width: 5%">#</th>
-                    <th style="width: 25%; text-align: left;">JUGADOR</th>
-                    <th style="width: 30%;">EQUIPO (Vivos / Muertos)</th>
-                    <th style="width: 10%;">LÍNEA</th>
-                    <th style="width: 15%;">MVP / WINS</th>
-                    <th style="width: 15%;">ESTADO</th>
-                </tr>
-            `;
-
-            // --- BODY NUZLOL ---
-            tbody.innerHTML = filteredData.map((j, index) => {
-                const nuz = j.nuzlocke || { active: false, team: [], wins: 0, status: '-', mvp_img: null };
-                const profileUrl = `/summoner/${j.nombre_corto}/${j.tag}`;
-                
-                // Generar HTML del equipo
-                let teamHtml = '<span style="color:#444">Sin equipo</span>';
-                if (nuz.team && nuz.team.length > 0) {
-                    teamHtml = `<div class="team-grid">
-                        ${nuz.team.map(c => `
-                            <a href="${c.opgg_url}" target="_blank" style="text-decoration: none;">
-                                <img src="${c.img}" class="team-champ-img ${c.is_alive ? '' : 'dead'}" title="Ver build de ${c.name} en OP.GG">
-                            </a>
-                        `).join('')}
-                    </div>`;
-                }
-
-                return `
-                <tr class="ranking-row">
-                    <td style="color: #666; font-weight: bold; text-align: center;">${index + 1}</td>
-                    
-                    <td style="padding: 10px;">
-                        <div class="player-cell" style="display:flex; align-items:center;">
-                            <a href="${profileUrl}" style="text-decoration:none; display:flex; align-items:center;">
-                                <img src="${j.icon}" style="width:45px; height:45px; border-radius:50%; border:2px solid #c8aa6e; margin-right: 12px;">
-                                <div style="color:#f0e6d2; font-weight:bold;">${j.nombre_corto} <span style="color:#666;">#${j.tag}</span></div>
-                            </a>
-                        </div>
-                    </td>
-
-                    <td style="text-align: center; vertical-align: middle;">${teamHtml}</td>
-
-                    <td style="text-align: center; vertical-align: middle;">
-                        ${nuz.lane_img ? `<img src="${nuz.lane_img}" style="width: 32px; opacity: 0.9;">` : '-'}
-                    </td>
-
-                    <td style="text-align: center; vertical-align: middle;">
-                        <div style="display: flex; align-items: center; justify-content: center; gap: 10px;">
-                            ${nuz.mvp_img ? `<img src="${nuz.mvp_img}" style="width: 40px; height: 40px; border-radius: 50%; border: 1px solid #c8aa6e;">` : ''}
-                            <div style="display: flex; flex-direction: column; align-items: flex-start;">
-                                <span style="color: #2deb90; font-weight: bold;">${nuz.wins} W</span>
-                                <span style="color: #888; font-size: 0.8em;">Totales</span>
-                            </div>
-                        </div>
-                    </td>
-
-                    <td style="text-align: center; font-weight: bold; vertical-align: middle;">
-                        <span style="color: ${nuz.status === 'VIVO' ? '#2deb90' : '#ff4c4c'}; text-transform: uppercase;">
-                            ${nuz.status}
-                        </span>
-                    </td>
-                </tr>`;
-            }).join('');
-
-        } else if (currentTab === 'SOLO') {
-            // --- HEADER SOLOQ ---
-            thead.innerHTML = `
-                <tr>
-                    <th style="width: 5%">#</th>
-                    <th style="width: 25%; text-align: left;">JUGADOR</th>
-                    <th style="width: 15%;">RANGO</th>
-                    <th style="width: 10%;">LP</th>
-                    <th style="width: 10%;">WINRATE</th>
-                    <th style="width: 15%;">STATS</th>
-                    <th style="width: 5%;">ROL</th>
-                    <th style="width: 15%;">MAINS</th>
-                </tr>
-            `;
-
-            // --- BODY SOLOQ ---
-            tbody.innerHTML = filteredData.map((j, index) => {
-                const profileUrl = `/summoner/${j.nombre_corto}/${j.tag}`;
-                const wrColor = j.winrate >= 50 ? '#34d399' : '#f87171';
-                const wrBg = j.winrate >= 50 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)';
-
-                return `
-                <tr class="ranking-row">
-                    <td style="color: #666; font-weight: bold; text-align: center;">${index + 1}</td>
-                    <td style="padding: 10px;">
-                        <div class="player-cell" style="display:flex; align-items:center;">
-                            <a href="${profileUrl}" style="text-decoration:none; display:flex; align-items:center;">
-                                <img src="${j.icon}" style="width:45px; height:45px; border-radius:50%; border:2px solid #c8aa6e; margin-right: 12px;">
-                                <div style="color:#f0e6d2; font-weight:bold;">${j.nombre_corto} <span style="color:#666;">#${j.tag}</span></div>
-                            </a>
-                        </div>
-                    </td>
-                    <td style="text-align: center; color:#c8aa6e; font-weight:bold;">${j.tier} <span style="color:#888;">${j.rank}</span></td>
-                    <td style="text-align: center; color:#fff; font-weight:700;">${j.lp} LP</td>
-                    <td style="text-align: center;">
-                        <span style="padding:3px 6px; border-radius:4px; font-weight:700; background:${wrBg}; color:${wrColor};">${j.winrate}%</span>
-                    </td>
-                    <td style="text-align: center; color: #8893a1;">
-                        <span style="color:#34d399">${j.wins}W</span> - <span style="color:#f87171">${j.losses}L</span>
-                    </td>
-                    <td style="text-align: center;">
-                        <img src="${j.main_lane}" style="width: 28px; opacity: 0.8;">
-                    </td>
-                    <td style="padding-right: 20px;">
-                        <div style="display:flex; gap:4px; justify-content: center;">
-                            ${j.top_champs.map(c => `<img src="${c.img}" style="width:30px; height:30px; border-radius:50%; border:1px solid #444;">`).join('')}
-                        </div>
-                    </td>
-                </tr>`;
-            }).join('');
-        } else {
-            // FLEX
-            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 50px; color: #666;">Clasificación Flex próximamente...</td></tr>`;
-        }
+    function playerCell(j) {
+        const live = j.is_live ? '<span class="live-dot" title="En partida"></span>' : '';
+        return `<td class="cell-player">
+            <a href="${esc(j.url)}" class="player-cell">
+                <img src="${esc(j.icon)}" class="player-avatar" alt="">
+                <span class="player-name">${esc(j.name)} <span class="player-tag">#${esc(j.tag)}</span>${live}</span>
+            </a></td>`;
     }
 
-    function filterTable() {
-        renderTable(); // Re-renderiza con el filtro aplicado
+    function rankText(tier, rank) {
+        return tier === 'UNRANKED' ? '<span class="muted">Unranked</span>'
+            : `${esc(tier)} <span class="muted">${esc(rank)}</span>`;
+    }
+
+    const VIEWS = {
+        NUZLOL: {
+            head: ['#', 'Jugador', 'Equipo', 'Línea', 'MVP / Wins', 'Estado'],
+            sort: (a, b) => b.score - a.score,
+            row: (j, i) => {
+                const nuz = j.nuzlocke;
+                const team = nuz.team.length
+                    ? `<div class="team-grid">${nuz.team.map(c => `
+                        <a href="${esc(c.opgg_url)}" target="_blank" rel="noopener" title="Build de ${esc(c.name)} en OP.GG">
+                            <img src="${esc(c.img)}" class="team-champ-img ${c.is_alive ? '' : 'dead'}" alt="${esc(c.name)}">
+                        </a>`).join('')}</div>`
+                    : '<span class="muted">Sin equipo</span>';
+                const statusClass = nuz.status === 'VIVO' ? 'status-alive-text' : 'status-dead-text';
+                return `<tr class="ranking-row">
+                    <td class="cell-pos">${i + 1}</td>${playerCell(j)}
+                    <td class="cell-center">${team}</td>
+                    <td class="cell-center">${nuz.lane_img ? `<img src="${esc(nuz.lane_img)}" class="lane-icon" alt="">` : '-'}</td>
+                    <td class="cell-center"><div class="mvp-cell">
+                        ${nuz.mvp_img ? `<img src="${esc(nuz.mvp_img)}" class="mvp-img" alt="${esc(nuz.mvp_name)}">` : ''}
+                        <span><span class="wins-text">${nuz.wins} W</span><span class="muted small">Totales</span></span>
+                    </div></td>
+                    <td class="cell-center"><span class="${statusClass}">${esc(nuz.status)}</span></td>
+                </tr>`;
+            }
+        },
+        SOLO: {
+            head: ['#', 'Jugador', 'Rango', 'LP', 'Winrate', 'Stats', 'Rol', 'Mains'],
+            sort: (a, b) => b.score - a.score,
+            row: (j, i) => {
+                const good = j.winrate >= 50;
+                return `<tr class="ranking-row">
+                    <td class="cell-pos">${i + 1}</td>${playerCell(j)}
+                    <td class="cell-center rank-cell">${rankText(j.tier, j.rank)}</td>
+                    <td class="cell-center strong">${j.lp} LP</td>
+                    <td class="cell-center"><span class="wr-pill ${good ? 'wr-good' : 'wr-bad'}">${j.winrate}%</span></td>
+                    <td class="cell-center"><span class="win-text">${j.wins}W</span> - <span class="loss-text">${j.losses}L</span></td>
+                    <td class="cell-center"><img src="${esc(j.main_lane)}" class="lane-icon" alt=""></td>
+                    <td class="cell-center"><div class="team-grid">${j.top_champs.map(c =>
+                        `<img src="${esc(c.img)}" class="main-champ-img" alt="${esc(c.name)}" title="${esc(c.name)}">`).join('')}</div></td>
+                </tr>`;
+            }
+        },
+        FLEX: {
+            head: ['#', 'Jugador', 'Rango Flex', 'LP'],
+            sort: (a, b) => b.flex_score - a.flex_score,
+            row: (j, i) => `<tr class="ranking-row">
+                <td class="cell-pos">${i + 1}</td>${playerCell(j)}
+                <td class="cell-center rank-cell">${rankText(j.flex_tier, j.flex_rank)}</td>
+                <td class="cell-center strong">${j.flex_lp} LP</td>
+            </tr>`
+        }
+    };
+
+    function renderTable() {
+        const view = VIEWS[currentTab];
+        const filter = document.getElementById('table-filter').value.trim().toLowerCase();
+        const rows = globalData.filter(p => p.name.toLowerCase().includes(filter)).sort(view.sort);
+        document.getElementById('ranking-head').innerHTML =
+            `<tr>${view.head.map((h, i) => `<th class="${i === 1 ? 'th-left' : ''}">${h}</th>`).join('')}</tr>`;
+        document.getElementById('ranking-body').innerHTML = rows.length
+            ? rows.map(view.row).join('')
+            : `<tr><td colspan="${view.head.length}" class="empty-row">No hay jugadores para mostrar.</td></tr>`;
     }
 </script>
 {% endblock %}

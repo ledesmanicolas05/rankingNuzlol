@@ -3,82 +3,68 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}LoL Ranking K{% endblock %}</title>
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo_k.png') }}">
-    
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/auto-animate/0.7.0/index.global.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body class="{{ 'mode-retoq' if current_user.is_authenticated and current_user.is_retoq else '' }}">
-    
+
     <nav class="navbar-premium">
-        <a href="{{ url_for('main.home') }}" class="nav-logo-container">
-            <img src="{{ url_for('static', filename='img/logo_k.png') }}" alt="K Logo" class="nav-logo-img">
+        <a href="{{ url_for('main.home') }}" class="nav-logo-container" aria-label="Inicio">
+            <img src="{{ url_for('static', filename='img/logo_k.png') }}" alt="K" class="nav-logo-img">
         </a>
-        
-        <div class="nav-divider"></div>
 
-        <div class="nav-search-wrapper" style="position: Center;">
-            <div class="search-region-btn">
-                Region (LAS) 
-                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-            </div>
-            <input type="text" id="search-input" class="search-input-field" placeholder="Buscar invocador..." autocomplete="off">
-            <button class="search-submit-btn">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c8aa6e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            </button>
-
-            <div id="search-results" class="search-dropdown"></div>
+        <div class="nav-search-wrapper">
+            <i class="fa-solid fa-magnifying-glass search-lead-icon" aria-hidden="true"></i>
+            <input type="search" id="search-input" class="search-input-field" placeholder="Buscar invocador..."
+                   autocomplete="off" aria-label="Buscar invocador">
+            <div id="search-results" class="search-dropdown" role="listbox"></div>
         </div>
-        
+
         <div class="nav-user-section">
-
-            <a href="{{ url_for('main.shop') }}" class="nav-cart-btn" title="Tienda Hextech">
-                <i class="fa-solid fa-cart-shopping"></i>
+            <a href="{{ url_for('retoq.index') }}" class="nav-icon-btn nav-retoq-btn" title="Reto-Q">
+                <i class="fa-solid fa-skull"></i><span class="nav-btn-label">Reto-Q</span>
             </a>
-            
-            {% if current_user.is_authenticated %}
-                <div class="user-info-text">
-                    <span class="user-name-text">{{ current_user.riot_name }}</span>
-                    <span class="user-tag-text">#{{ current_user.riot_tag }}</span>
-                </div>
-                
-                <div class="dropdown-container">
-                    <a href="#" class="user-icon-link" id="userMenuBtn" onclick="toggleUserMenu(event)">
-                        <img src="{{ my_icon or 'https://ddragon.leagueoflegends.com/cdn/14.23.1/img/profileicon/29.png' }}" 
-                             alt="Profile" 
-                             class="user-icon-img"
-                             onerror="this.src='https://ddragon.leagueoflegends.com/cdn/14.23.1/img/profileicon/29.png'">
-                    </a>
+            {% if not (current_user.is_authenticated and current_user.is_retoq) %}
+            <a href="{{ url_for('main.shop') }}" class="nav-icon-btn" title="Tienda Hextech">
+                <i class="fa-solid fa-cart-shopping"></i><span class="nav-btn-label">Tienda</span>
+            </a>
+            {% endif %}
 
+            {% if current_user.is_authenticated %}
+                <div class="dropdown-container">
+                    <button type="button" class="user-icon-link" id="userMenuBtn" aria-haspopup="true" aria-expanded="false">
+                        <span class="user-info-text">
+                            <span class="user-name-text">{{ current_user.riot_name }}</span>
+                            <span class="user-tag-text">#{{ current_user.riot_tag }}</span>
+                        </span>
+                        <img src="{{ my_icon or default_icon }}" alt="" class="user-icon-img"
+                             onerror="this.src='{{ default_icon }}'">
+                    </button>
                     <div class="dropdown-menu" id="userDropdown">
                         <div class="dropdown-header">
                             <span class="dd-name">{{ current_user.riot_name }}</span>
-                            <span class="dd-tag">#{{ current_user.riot_tag }}</span>
+                            <span class="dd-tag">#{{ current_user.riot_tag }} · {{ current_user.points }} pts</span>
                         </div>
-                        <div class="dropdown-divider"></div>
-                        
                         <a href="{{ url_for('main.summoner_profile', name=current_user.riot_name, tag=current_user.riot_tag) }}" class="dropdown-item">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                            Mi Perfil
+                            <i class="fa-solid fa-user"></i> Mi perfil
                         </a>
-
                         <a href="{{ url_for('main.settings') }}" class="dropdown-item">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                            Configuración
+                            <i class="fa-solid fa-gear"></i> Configuración
                         </a>
-
                         <div class="dropdown-divider"></div>
-
-                        <a href="{{ url_for('auth.logout') }}" class="dropdown-item logout-item">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                            Cerrar Sesión
-                        </a>
+                        <form action="{{ url_for('auth.logout') }}" method="post">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="dropdown-item logout-item">
+                                <i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión
+                            </button>
+                        </form>
                     </div>
                 </div>
-
             {% else %}
                 <a href="{{ url_for('auth.login') }}" class="btn-nav-premium">Ingresar</a>
                 <a href="{{ url_for('auth.register') }}" class="btn-nav-premium btn-register-premium">Registrarse</a>
@@ -86,152 +72,98 @@
         </div>
     </nav>
 
-    <div class="container main-content-spacer">
-        {% with messages = get_flashed_messages() %}
+    <main class="container main-content-spacer">
+        {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 <div class="flash-messages-container">
-                    {% for message in messages %}
-                        <div class="flash-msg">{{ message }}</div>
+                    {% for category, message in messages %}
+                        <div class="flash-msg flash-{{ category }}" role="status">{{ message }}</div>
                     {% endfor %}
                 </div>
             {% endif %}
         {% endwith %}
 
         {% block content %}{% endblock %}
-    </div>
+    </main>
 
-    {% block scripts %}{% endblock %}
-    
+    <div id="toast-container" aria-live="polite"></div>
+
     <script>
-    // --- USER DROPDOWN LOGIC ---
-    function toggleUserMenu(event) {
-        event.preventDefault(); 
-        const menu = document.getElementById('userDropdown');
-        if(menu) menu.classList.toggle('show');
+    // ---- Shared helpers -------------------------------------------------
+    const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').content;
+
+    /** Escape text before inserting it into HTML. */
+    function esc(value) {
+        return String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
     }
 
-    // --- SEARCH BAR LOGIC ---
-    document.addEventListener('DOMContentLoaded', function() {
-        const searchInput = document.getElementById('search-input');
-        const resultsBox = document.getElementById('search-results');
-        let timeout = null;
+    /** POST JSON with the CSRF token; resolves to the parsed body. */
+    function postJSON(url, body) {
+        return fetch(url, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
+            body: JSON.stringify(body || {})
+        }).then(res => res.json().catch(() => ({success: false, message: 'Error del servidor.'})));
+    }
 
-        if (searchInput) {
-            searchInput.addEventListener('input', function() {
-                const query = this.value.trim();
+    function showToast(msg, type = 'warning') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = `lol-toast ${type}`;
+        toast.setAttribute('role', 'status');
+        toast.textContent = msg;
+        container.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.add('show'));
+        setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3500);
+    }
 
-                // Clear timer (Debounce)
-                clearTimeout(timeout);
-
-                if (query.length < 3) {
-                    resultsBox.style.display = 'none';
-                    return;
-                }
-
-                // Wait 300ms before fetch
-                timeout = setTimeout(() => {
-                    fetch(`/search?q=${encodeURIComponent(query)}`)
-                        .then(res => res.json())
-                        .then(data => {
-                            resultsBox.innerHTML = '';
-                            
-                            if (data.length > 0) {
-                                data.forEach(user => {
-                                    const a = document.createElement('a');
-                                    a.className = 'search-result-item';
-                                    a.href = user.url; 
-                                    a.innerHTML = `
-                                        <img src="${user.icon}" class="res-icon">
-                                        <div>
-                                            <span class="res-name">${user.name}</span>
-                                            <span class="res-tag">#${user.tag}</span>
-                                        </div>
-                                    `;
-                                    resultsBox.appendChild(a);
-                                });
-                                resultsBox.style.display = 'block';
-                            } else {
-                                resultsBox.style.display = 'none';
-                            }
-                        })
-                        .catch(err => console.error("Error buscando:", err));
-                }, 300);
-            });
-        }
-
-        // --- CLOSE MENUS ON CLICK OUTSIDE ---
-        window.addEventListener('click', function(e) {
-            // Close User Menu
-            const menu = document.getElementById('userDropdown');
-            const btn = document.getElementById('userMenuBtn');
-            if (menu && btn && !btn.contains(e.target) && !menu.contains(e.target)) {
-                menu.classList.remove('show');
-            }
-
-            // Close Search Results
-            if (searchInput && resultsBox && !searchInput.contains(e.target) && !resultsBox.contains(e.target)) {
-                resultsBox.style.display = 'none';
-            }
+    // ---- User menu ------------------------------------------------------
+    (function () {
+        const btn = document.getElementById('userMenuBtn');
+        const menu = document.getElementById('userDropdown');
+        if (!btn || !menu) return;
+        btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const open = menu.classList.toggle('show');
+            btn.setAttribute('aria-expanded', open);
         });
-    });
+        document.addEventListener('click', e => {
+            if (!menu.contains(e.target)) { menu.classList.remove('show'); btn.setAttribute('aria-expanded', false); }
+        });
+    })();
+
+    // ---- Summoner search -----------------------------------------------
+    (function () {
+        const input = document.getElementById('search-input');
+        const box = document.getElementById('search-results');
+        let timer = null;
+        input.addEventListener('input', () => {
+            clearTimeout(timer);
+            const q = input.value.trim();
+            if (q.length < 2) { box.style.display = 'none'; return; }
+            timer = setTimeout(() => {
+                fetch(`/search?q=${encodeURIComponent(q)}`).then(r => r.json()).then(users => {
+                    if (!users.length) {
+                        box.innerHTML = '<div class="search-empty">Sin resultados</div>';
+                    } else {
+                        box.innerHTML = users.map(u => `
+                            <a class="search-result-item" href="${esc(u.url)}">
+                                <img src="${esc(u.icon)}" class="res-icon" alt="">
+                                <span><span class="res-name">${esc(u.name)}</span><span class="res-tag">#${esc(u.tag)}</span></span>
+                            </a>`).join('');
+                    }
+                    box.style.display = 'block';
+                }).catch(() => { box.style.display = 'none'; });
+            }, 250);
+        });
+        input.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { const first = box.querySelector('a'); if (first) window.location = first.href; }
+        });
+        document.addEventListener('click', e => {
+            if (!input.contains(e.target) && !box.contains(e.target)) box.style.display = 'none';
+        });
+    })();
     </script>
+    {% block scripts %}{% endblock %}
 </body>
 </html>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const searchInput = document.getElementById('search-input');
-        const resultsBox = document.getElementById('search-results');
-        let timeout = null;
-
-        // Escuchar cuando el usuario escribe
-        searchInput.addEventListener('input', function() {
-            const query = this.value.trim();
-
-            // Limpiar timer anterior (Debounce: espera a que dejes de escribir)
-            clearTimeout(timeout);
-
-            if (query.length < 3) {
-                resultsBox.style.display = 'none';
-                return;
-            }
-
-            // Esperar 300ms antes de llamar al servidor
-            timeout = setTimeout(() => {
-                fetch(`/search?q=${encodeURIComponent(query)}`)
-                    .then(res => res.json())
-                    .then(data => {
-                        resultsBox.innerHTML = '';
-                        
-                        if (data.length > 0) {
-                            data.forEach(user => {
-                                const a = document.createElement('a');
-                                a.className = 'search-result-item';
-                                a.href = user.url; // Enlace al perfil
-                                a.innerHTML = `
-                                    <img src="${user.icon}" class="res-icon">
-                                    <div>
-                                        <span class="res-name">${user.name}</span>
-                                        <span class="res-tag">#${user.tag}</span>
-                                    </div>
-                                `;
-                                resultsBox.appendChild(a);
-                            });
-                            resultsBox.style.display = 'block';
-                        } else {
-                            // Opcional: Mostrar "No encontrado"
-                            resultsBox.style.display = 'none';
-                        }
-                    })
-                    .catch(err => console.error("Error buscando:", err));
-            }, 300);
-        });
-
-        // Ocultar si haces clic fuera
-        document.addEventListener('click', function(e) {
-            if (!searchInput.contains(e.target) && !resultsBox.contains(e.target)) {
-                resultsBox.style.display = 'none';
-            }
-        });
-    });
-</script> 

@@ -1,18 +1,19 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% include "auth/_form_errors.html" %}
 <div class="auth-container">
     <div class="auth-box">
         <h2>Registro de Invocador</h2>
         <form action="" method="post">
             {{ form.hidden_tag() }}
             
-            <div class="form-row" style="display: flex; gap: 10px;">
-                <div class="form-group" style="flex: 2;">
+            <div class="form-row">
+                <div class="form-group form-grow-2">
                     {{ form.riot_name.label(class="form-label") }}
                     {{ form.riot_name(class="form-input", placeholder="Riot ID") }}
                 </div>
-                <div class="form-group" style="flex: 1;">
+                <div class="form-group form-grow-1">
                     {{ form.riot_tag.label(class="form-label") }}
                     {{ form.riot_tag(class="form-input", placeholder="#Tag") }}
                 </div>
@@ -20,28 +21,15 @@
 
             <div class="form-group">
                 {{ form.password.label(class="form-label") }}
-                {{ form.password(class="form-input") }}
+                {{ form.password(class="form-input", autocomplete="new-password") }}
             </div>
 
             <div class="form-group">
                 {{ form.confirm_password.label(class="form-label") }}
-                {{ form.confirm_password(class="form-input") }}
+                {{ form.confirm_password(class="form-input", autocomplete="new-password") }}
             </div>
 
-            <div class="form-group" style="margin: 20px 0; border: 1px solid #ff4c4c; padding: 15px; background: rgba(255, 76, 76, 0.05);">
-                <label class="checkbox-container" style="display: flex; align-items: start; gap: 10px; cursor: pointer;">
-                    <input type="checkbox" name="is_retoq" id="check-retoq" style="margin-top: 5px;">
-                    <div>
-                        <span style="color: #ff4c4c; font-weight: bold; letter-spacing: 1px;">ACTIVAR RETO-Q (HARDCORE)</span>
-                        <p style="color: #888; font-size: 0.8em; margin: 5px 0 0;">
-                            ⚠️ <strong>ADVERTENCIA:</strong> Al marcar esto, tu cuenta entra en modo muerte súbita. 
-                            Debes jugar <strong>exactamente 5 rankeds semanales</strong>. 
-                            Si juegas más o menos, serás <strong>BANEADO</strong> del reto. 
-                            La interfaz cambiará permanentemente.
-                        </p>
-                    </div>
-                </label>
-            </div>
+            <p class="form-hint">¿Quieres jugar el Reto-Q? Después de registrarte entra a la sección <strong>Reto-Q</strong> y únete al lobby.</p>
 
             <div class="form-actions">
                 {{ form.submit(class="btn-submit") }}

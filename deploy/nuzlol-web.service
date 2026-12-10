@@ -1,0 +1,15 @@
+[Unit]
+Description=rankingNuzlol web (gunicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/nuzlol
+EnvironmentFile=/opt/nuzlol/.env
+ExecStart=/opt/nuzlol/venv/bin/gunicorn -c gunicorn.conf.py run:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

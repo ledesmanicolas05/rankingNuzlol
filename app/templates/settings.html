@@ -4,7 +4,7 @@
 
 {% block content %}
 <div id="confirm-modal" class="modal-overlay" style="display: none; z-index: 30000;">
-    <div class="modal-lol-container pulse-border" style="width: 400px; min-height: auto;">
+    <div class="modal-lol-container pulse-border" style="width: min(400px, 95vw); min-height: auto;">
         <div class="modal-header"><h4 id="confirm-title" style="margin:0; color:#c8aa6e; letter-spacing: 2px;">CONFIRMACIÓN</h4></div>
         <div class="confirm-content">
             <p id="confirm-message" style="color: #f0e6d2; font-size: 1.1em; padding: 20px 0; text-align: center;">¿Estás seguro?</p>
@@ -43,15 +43,16 @@
                     <button class="btn-hextech" onclick="toggleEdit('password-form')">CAMBIAR</button>
                 </div>
                 <form id="password-form" class="password-form-collapsible" action="{{ url_for('main.change_password') }}" method="POST">
+                    {{ password_form.hidden_tag() }}
                     <div class="form-inner">
                         <div class="password-grid">
                             <div class="input-container-lol">
                                 <label class="label-tag">NUEVA CONTRASEÑA</label>
-                                <input type="password" name="new_password" required placeholder="Mínimo 8 caracteres" class="lol-input">
+                                <input type="password" name="new_password" required minlength="6" placeholder="Mínimo 6 caracteres" class="lol-input" autocomplete="new-password">
                             </div>
                             <div class="input-container-lol">
                                 <label class="label-tag">CONFIRMAR CONTRASEÑA</label>
-                                <input type="password" name="confirm_password" required placeholder="Repite la contraseña" class="lol-input">
+                                <input type="password" name="confirm_password" required minlength="6" placeholder="Repite la contraseña" class="lol-input" autocomplete="new-password">
                             </div>
                         </div>
                         <div class="form-actions-row" style="margin-top: 20px;">
@@ -74,7 +75,8 @@
                             <span class="label-tag">SINCRONIZACIÓN</span>
                             <span class="current-value">{{ '⏸️ PAUSADO' if active_run.is_paused else '▶️ REGISTRANDO' }}</span>
                         </div>
-                        <form action="{{ url_for('main.toggle_pause') }}" method="POST">
+                        <form action="{{ url_for('nuzlocke.toggle_pause') }}" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn-hextech">{{ 'REANUDAR RADAR' if active_run.is_paused else 'PAUSAR NUZLOL' }}</button>
                         </form>
                     </div>
@@ -115,14 +117,14 @@
                         
                         <div class="cosmetic-item bg-opt {{ 'active' if player.profile_bg == 'default.png' }}" 
                              onclick="selectItem('bg', 'default.png', this)">
-                            <img src="/static/img/bgs/default.png" alt="Default">
+                            <img src="{{ url_for('static', filename='img/bgs/default.png') }}" alt="Default">
                             <span>Clásico</span>
                         </div>
                     
                         {% for item in player.owned_items if item.type == 'background' %}
                         <div class="cosmetic-item bg-opt {{ 'active' if player.profile_bg == item.image_url }}" 
-                             onclick="selectItem('bg', '{{ item.image_url }}', this)">
-                            <img src="/static/img/bgs/{{ item.image_url }}">
+                             onclick="selectItem('bg', {{ item.image_url|tojson|forceescape }}, this)">
+                            <img src="{{ url_for('static', filename='img/bgs/' ~ item.image_url) }}" alt="{{ item.name }}">
                             <span>{{ item.name }}</span>
                         </div>
                         {% endfor %}
@@ -142,8 +144,8 @@
                     
                         {% for item in player.owned_items if item.type == 'border' %}
                         <div class="cosmetic-item border-opt {{ 'active' if player.profile_border == item.image_url }}" 
-                             onclick="selectItem('border', '{{ item.image_url }}', this)">
-                            <img src="/static/img/borders/{{ item.image_url }}" alt="{{ item.name }}">
+                             onclick="selectItem('border', {{ item.image_url|tojson|forceescape }}, this)">
+                            <img src="{{ url_for('static', filename='img/borders/' ~ item.image_url) }}" alt="{{ item.name }}">
                             <span>{{ item.name }}</span>
                         </div>
                         {% endfor %}
@@ -162,8 +164,8 @@
 <script>
     // Configuración inicial de selección
     let selectedSettings = {
-        bg: '{{ player.profile_bg if player.profile_bg else "default.png" }}',
-        border: '{{ player.profile_border if player.profile_border else "none" }}'
+        bg: {{ (player.profile_bg or 'default.png')|tojson }},
+        border: {{ (player.profile_border or 'none')|tojson }}
     };
     
     function showSection(name) {
@@ -187,14 +189,8 @@
 
     function saveCustomization() {
         showConfirm("¿Quieres aplicar estos cambios cosméticos a tu perfil?", function() {
-            fetch('/api/user/update-cosmetics', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(selectedSettings)
-            })
-            .then(res => res.json())
-            .then(data => {
-                if(data.success) alert("¡Perfil personalizado con éxito!");
+            postJSON('/api/user/update-cosmetics', selectedSettings).then(data => {
+                showToast(data.success ? '¡Perfil personalizado con éxito!' : data.message, data.success ? 'success' : 'error');
             });
         });
     }
@@ -218,7 +214,10 @@
         showConfirm("¿ESTÁS SEGURO? Perderás todo tu progreso actual.", function() {
             const form = document.createElement('form');
             form.method = 'POST';
-            form.action = "{{ url_for('main.delete_nuzlocke_action') }}";
+            form.action = "{{ url_for('nuzlocke.reset') }}";
+            const token = document.createElement('input');
+            token.type = 'hidden'; token.name = 'csrf_token'; token.value = CSRF_TOKEN;
+            form.appendChild(token);
             document.body.appendChild(form);
             form.submit();
         });

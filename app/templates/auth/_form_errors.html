@@ -1,0 +1,7 @@
+{% if form.errors %}
+<div class="flash-messages-container">
+    {% for field, errors in form.errors.items() %}{% for e in errors %}
+        <div class="flash-msg flash-error" role="alert">{{ e }}</div>
+    {% endfor %}{% endfor %}
+</div>
+{% endif %}

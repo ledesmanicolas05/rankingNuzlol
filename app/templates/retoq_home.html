@@ -2,126 +2,166 @@
 
 {% block title %}RETO-Q - Muerte Súbita{% endblock %}
 
-{% block content %}
-<div class="retoq-container fade-in">
-    
-    <div class="retoq-header">
-        <h1 class="glitch-text" data-text="RETO-Q">RETO-Q</h1>
-        <p class="subtitle">LA LIGA DE LOS CONDENADOS</p>
-        <div class="stats-bar">
-            <span>JUGADORES VIVOS: <strong style="color: #fff;">{{ challengers|selectattr('retoq_data')|rejectattr('retoq_data.is_banned')|list|length }}</strong></span>
-            <span>ELIMINADOS: <strong style="color: #ff4c4c;">{{ challengers|selectattr('retoq_data')|selectattr('retoq_data.is_banned')|list|length }}</strong></span>
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro player_cell(r) %}
+<div class="player-flex">
+    <img src="{{ r.icon or default_icon }}" class="player-icon-retoq" alt="">
+    <div class="player-info">
+        <a href="{{ url_for('main.summoner_profile', name=r.user.riot_name, tag=r.user.riot_tag) }}" class="player-name-retoq">
+            {{ r.user.riot_name }} <span class="player-tag">#{{ r.user.riot_tag }}</span>
+        </a>
+        <div class="rank-display">
+            {% if r.tier != 'UNRANKED' %}
+                <span class="rank-text">{{ r.tier }} {{ r.rank }}</span><span class="lp-text">· {{ r.lp }} LP</span>
+            {% else %}
+                <span class="lp-text">UNRANKED</span>
+            {% endif %}
         </div>
     </div>
+</div>
+{% endmacro %}
 
+{% block content %}
+<div class="retoq-container fade-in">
+    <header class="retoq-header">
+        <h1 class="glitch-text">RETO-Q</h1>
+        <p class="retoq-subtitle">LA LIGA DE LOS CONDENADOS</p>
+        <p class="retoq-rules">
+            Juega <strong>exactamente {{ season.games_per_week if season else 5 }} rankeds Solo/Duo por semana</strong>.
+            Ni una más, ni una menos. Si fallas, quedas eliminado. Gana el que más LP suba.
+        </p>
+    </header>
+
+    {# ------------------------------------------------------------ LOBBY #}
+    {% if not season or season.status == 'finished' %}
+        {% if season and season.status == 'finished' %}
+            <div class="retoq-banner">
+                {% if season.winner %}
+                    <span class="crown">👑</span> El último Reto-Q lo ganó <strong>{{ season.winner.riot_id }}</strong>
+                {% else %}
+                    El último Reto-Q terminó sin sobrevivientes.
+                {% endif %}
+            </div>
+        {% endif %}
+        <div class="retoq-lobby-card">
+            <h2>No hay un Reto-Q abierto</h2>
+            <p class="muted">Abre un lobby: el reto empieza recién cuando todos los inscriptos confirman que están listos.</p>
+            {% if current_user.is_authenticated %}
+                <form method="post" action="{{ url_for('retoq.join') }}">{{ csrf() }}
+                    <button class="btn-retoq">Crear lobby y unirme</button>
+                </form>
+            {% else %}
+                <a class="btn-retoq" href="{{ url_for('auth.login') }}">Ingresa para participar</a>
+            {% endif %}
+        </div>
+        {% if season and season.status == 'finished' %}
+            <h3 class="section-title">Resultado final</h3>
+        {% endif %}
+
+    {% elif season.status == 'lobby' %}
+        <div class="retoq-lobby-card">
+            <h2>Lobby abierto</h2>
+            <p class="muted">
+                {{ ready_count }} de {{ rows|length }} listos.
+                {% if rows|length < 2 %}Se necesitan al menos 2 jugadores.{% else %}El reto empieza cuando todos estén listos.{% endif %}
+            </p>
+            <div class="ready-meter" aria-hidden="true">
+                <div class="ready-meter-fill" style="width: {{ (ready_count / rows|length * 100) if rows else 0 }}%"></div>
+            </div>
+            {% if current_user.is_authenticated %}
+                <div class="lobby-actions">
+                {% if my_entry %}
+                    <form method="post" action="{{ url_for('retoq.ready') }}">{{ csrf() }}
+                        <input type="hidden" name="ready" value="{{ '0' if my_entry.is_ready else '1' }}">
+                        <button class="btn-retoq {{ 'btn-retoq-ghost' if my_entry.is_ready }}">
+                            {{ 'Ya no estoy listo' if my_entry.is_ready else '¡Estoy listo!' }}
+                        </button>
+                    </form>
+                    <form method="post" action="{{ url_for('retoq.leave') }}">{{ csrf() }}
+                        <button class="btn-lol-cancel">Salir del lobby</button>
+                    </form>
+                {% else %}
+                    <form method="post" action="{{ url_for('retoq.join') }}">{{ csrf() }}
+                        <button class="btn-retoq">Unirme al lobby</button>
+                    </form>
+                {% endif %}
+                </div>
+            {% endif %}
+        </div>
+
+        <ul class="lobby-list">
+            {% for r in rows %}
+            <li class="lobby-player {{ 'is-ready' if r.entry.is_ready }}">
+                {{ player_cell(r) }}
+                <span class="status-badge {{ 'badge-safe' if r.entry.is_ready else 'badge-waiting' }}">
+                    {{ 'LISTO' if r.entry.is_ready else 'ESPERANDO' }}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+
+    {# ----------------------------------------------------------- ACTIVE #}
+    {% else %}
+        <div class="stats-bar">
+            <span>SEMANA <strong>{{ week + 1 }}</strong></span>
+            <span>CIERRA EN <strong>{{ '%.1f'|format(days_left) }} días</strong></span>
+            <span>VIVOS <strong>{{ alive_count }}</strong></span>
+            <span>ELIMINADOS <strong class="danger">{{ rows|length - alive_count }}</strong></span>
+        </div>
+    {% endif %}
+
+    {% if season and (season.status == 'active' or season.status == 'finished') %}
     <div class="ranking-panel">
+        <div class="table-scroll-wrapper">
         <table class="retoq-table">
-            <colgroup>
-                <col style="width: 8%;">  <col style="width: 42%;"> <col style="width: 30%;"> <col style="width: 20%;"> 
-            </colgroup>
-
             <thead>
                 <tr>
                     <th class="col-center">#</th>
-                    <th class="col-left">GLADIADOR</th> 
-                    <th class="col-center">RENDIMIENTO</th>
-                    <th class="col-center">ESTADO</th>
+                    <th class="col-left">Gladiador</th>
+                    <th class="col-center">Rendimiento</th>
+                    <th class="col-center">Estado</th>
                 </tr>
             </thead>
-
             <tbody>
-                {% for player in challengers %}
-                
-                {% if player.solo_stats and player.retoq_data %}
-                    {% set s_stats = player.solo_stats %}
-                    {% set r_data = player.retoq_data %}
-                    
-                    {% set pl_ganados = (s_stats.ladder_score or 0) - (r_data.initial_ladder_score or 0) %}
-                    
-                    {% set current_games = (s_stats.wins or 0) + (s_stats.losses or 0) %}
-                    {% set initial_games = (r_data.initial_wins or 0) + (r_data.initial_losses or 0) %}
-                    {% set games_played = current_games - initial_games %}
-                    
-                    {% set tier_display = s_stats.tier %}
-                    {% set rank_display = s_stats.rank %}
-                    {% set lp_display = s_stats.lp %}
-
-                    {% set is_banned = r_data.is_banned %}
-                    {% set weekly = r_data.weekly_games %}
-
-                {% else %}
-                    {% set pl_ganados = 0 %}
-                    {% set games_played = 0 %}
-                    {% set tier_display = 'UNRANKED' %}
-                    {% set rank_display = '' %}
-                    {% set lp_display = 0 %}
-                    {% set is_banned = false %}
-                    {% set weekly = 0 %}
-                {% endif %}
-
-                {% if games_played < 0 %}{% set games_played = 0 %}{% endif %}
-
-                <tr class="player-row {{ 'banned-row' if is_banned else '' }}">
-                    
-                    <td class="col-center rank-num">
-                        {% if loop.index == 1 and not is_banned %}👑{% else %}{{ loop.index }}{% endif %}
-                    </td>
-
-                    <td class="col-left">
-                        <div class="player-flex">
-                            <img src="{{ player.icon or 'https://ddragon.leagueoflegends.com/cdn/14.23.1/img/profileicon/29.png' }}" 
-                                 class="player-icon-retoq">
-                            <div class="player-info">
-                                <a href="{{ url_for('main.summoner_profile', name=player.riot_name, tag=player.riot_tag) }}" 
-                                   class="player-name-retoq">
-                                    {{ player.riot_name }}
-                                </a>
-                                
-                                <div class="rank-display">
-                                    {% if tier_display != 'UNRANKED' %}
-                                        <span class="rank-text">{{ tier_display }} {{ rank_display }}</span>
-                                        <span class="lp-text">- {{ lp_display }} LP</span>
-                                    {% else %}
-                                        <span class="unranked-text">UNRANKED</span>
-                                    {% endif %}
-                                </div>
-
-                            </div>
-                        </div>
-                    </td>
-
+            {% for r in rows %}
+                {% set e = r.entry %}
+                <tr class="player-row {{ 'banned-row' if e.is_banned }}">
+                    <td class="col-center rank-num">{% if loop.first and not e.is_banned %}👑{% else %}{{ loop.index }}{% endif %}</td>
+                    <td class="col-left">{{ player_cell(r) }}</td>
                     <td class="col-center">
-                        <div style="text-align: center;">
-                            <span style="{{ 'color: #2deb90;' if pl_ganados >= 0 else 'color: #ff4c4c;' }} font-weight: bold; font-size: 1.2em;">
-                                {{ '+' if pl_ganados > 0 }}{{ pl_ganados }} PL
+                        {% if e.initial_ladder_score is none %}
+                            <span class="muted">Esperando primer ranking</span>
+                        {% else %}
+                            <span class="lp-gain {{ 'gain-pos' if r.lp_gained >= 0 else 'gain-neg' }}">
+                                {{ '+' if r.lp_gained > 0 }}{{ r.lp_gained }} LP
                             </span>
-                            <div style="font-size: 0.8em; color: #888;">
-                                en {{ games_played }} partidas
-                            </div>
-                        </div>
+                            <div class="muted small">en {{ r.games }} partidas</div>
+                        {% endif %}
                     </td>
-
                     <td class="col-center">
-                        <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
-                            {% if is_banned %}
-                                <span class="status-badge badge-dead">ELIMINADO</span>
-                            {% elif weekly == 5 %}
-                                <span class="status-badge badge-safe">A SALVO</span>
-                            {% else %}
-                                <span class="status-badge badge-danger">EN RIESGO</span>
-                            {% endif %}
-                            
-                            {% if not is_banned %}
-                                <span style="font-size: 0.7em; color: #888;">
-                                    SEMANA: {{ weekly }}/5
-                                </span>
-                            {% endif %}
+                        <div class="status-stack">
+                        {% if e.is_banned %}
+                            <span class="status-badge badge-dead">ELIMINADO</span>
+                            <span class="muted small">{{ e.ban_reason }}</span>
+                        {% elif season.status == 'finished' %}
+                            <span class="status-badge badge-safe">CAMPEÓN</span>
+                        {% else %}
+                            <span class="status-badge {{ 'badge-safe' if r.weekly == season.games_per_week else 'badge-danger' }}">
+                                {{ 'A SALVO' if r.weekly == season.games_per_week else 'EN RIESGO' }}
+                            </span>
+                            <div class="week-pips" aria-label="{{ r.weekly }} de {{ season.games_per_week }} partidas esta semana">
+                                {% for i in range(season.games_per_week) %}<span class="pip {{ 'on' if i < r.weekly }}"></span>{% endfor %}
+                            </div>
+                        {% endif %}
                         </div>
                     </td>
                 </tr>
-                {% endfor %}
+            {% endfor %}
             </tbody>
         </table>
+        </div>
     </div>
+    {% endif %}
 </div>
 {% endblock %}
