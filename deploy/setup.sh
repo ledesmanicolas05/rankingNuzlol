@@ -17,8 +17,13 @@ if ! command -v caddy >/dev/null; then
 fi
 
 echo "==> Opening ports 80/443 in the VM firewall (Oracle images block them by default)"
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+# Insert before the image's catch-all REJECT rule; skip if already allowed.
+for port in 80 443; do
+  if ! sudo iptables -C INPUT -m state --state NEW -p tcp --dport "$port" -j ACCEPT 2>/dev/null; then
+    reject_line=$(sudo iptables -L INPUT --line-numbers -n | awk '$2=="REJECT"{print $1; exit}')
+    sudo iptables -I INPUT "${reject_line:-1}" -m state --state NEW -p tcp --dport "$port" -j ACCEPT
+  fi
+done
 sudo apt-get install -y iptables-persistent || true
 sudo netfilter-persistent save || true
 
