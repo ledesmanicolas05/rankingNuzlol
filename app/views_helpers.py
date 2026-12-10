@@ -8,6 +8,14 @@ def lane_icon(lane):
     return Config.LANE_ICONS.get((lane or 'FILL').upper(), Config.LANE_ICONS['FILL'])
 
 
+CREST_URL = ('https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/'
+             'global/default/images/ranked-mini-crests/{}.svg')
+
+
+def rank_crest(tier):
+    return CREST_URL.format((tier or 'unranked').lower())
+
+
 def register_template_helpers(app):
     @app.context_processor
     def inject_globals():
@@ -19,6 +27,7 @@ def register_template_helpers(app):
             'default_icon': ddragon.profile_icon(29),
             'my_icon': icon,
             'lane_icon': lane_icon,
+            'rank_crest': rank_crest,
             'item_img': ddragon.item_img,
             'champion_img': ddragon.champion_img,
         }

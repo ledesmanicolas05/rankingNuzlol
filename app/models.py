@@ -188,6 +188,7 @@ class SoloMatch(db.Model):
     __table_args__ = (
         db.UniqueConstraint('user_id', 'match_id', name='solo_match_user_match_unique'),
         db.Index('ix_solo_match_user_date', 'user_id', 'date'),
+        db.Index('ix_solo_match_user_queue_date', 'user_id', 'queue_id', 'date'),
     )
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
@@ -198,6 +199,7 @@ class SoloMatch(db.Model):
     lane = db.Column(db.String(20))
     date = db.Column(db.BigInteger)          # gameCreation, epoch ms
     duration = db.Column(db.Integer)         # seconds
+    queue_id = db.Column(db.Integer, nullable=False, default=420, server_default='420')  # 420 solo, 440 flex
     match_data_json = db.Column(db.Text)
 
 

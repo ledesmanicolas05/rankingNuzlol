@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import time
 from datetime import timedelta
 
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
@@ -13,7 +14,7 @@ from app.forms import ChangePasswordForm
 from app.models import NuzlockeRun, ShopItem, SoloMatch, User, utcnow
 from app.routes.auth import find_user
 from app.services import retoq
-from app.services.riot_api import RiotAPIError, ddragon, riot
+from app.services.riot_api import QUEUE_FLEX, QUEUE_SOLO, RiotAPIError, ddragon, riot
 from app.services.sync import default_profile, run_summary, safe_full_update
 from app.views_helpers import lane_icon
 
@@ -24,12 +25,49 @@ MATCH_ID_RE = re.compile(r'^[A-Z0-9]{2,6}_\d{5,15}$')
 NUZLOCKE_HISTORY_FIRST_PAGE = 10
 
 
+def _time_ago(ms):
+    if not ms:
+        return ''
+    secs = max(0, int(time.time() - ms / 1000))
+    for size, unit in ((86400, 'd'), (3600, 'h'), (60, 'min')):
+        if secs >= size:
+            return f'hace {secs // size} {unit}'
+    return 'recién'
+
+
 def match_card(m, mode):
     extra = json.loads(m.match_data_json or '{}')
+    try:
+        k, d, a = (int(x) for x in (m.kda or '').split('/'))
+        ratio = 'Perfecto' if d == 0 else f'{(k + a) / d:.2f}'
+    except ValueError:
+        ratio = ''
     return {
-        'matchId': m.match_id, 'champion_name': m.champion_name, 'win': m.win, 'kda': m.kda,
+        'matchId': m.match_id, 'champion_name': m.champion_name, 'win': m.win, 'kda': m.kda, 'kda_ratio': ratio,
         'cs': extra.get('cs', 0), 'duration': extra.get('duration', ''), 'champion_img': extra.get('img', ''),
         'inventory': extra.get('inventory', []), 'result_text': 'VICTORIA' if m.win else 'DERROTA', 'mode': mode,
+        'when': _time_ago(m.date), 'lane': getattr(m, 'lane', None),
+    }
+
+
+def history_summary(cards):
+    """Wins, losses, winrate and average KDA of a list of match cards."""
+    if not cards:
+        return None
+    wins = sum(1 for c in cards if c['win'])
+    k = d = a = 0
+    for c in cards:
+        try:
+            ki, de, asi = (int(x) for x in c['kda'].split('/'))
+        except (AttributeError, ValueError):
+            continue
+        k, d, a = k + ki, d + de, a + asi
+    n = len(cards)
+    return {
+        'games': n, 'wins': wins, 'losses': n - wins, 'winrate': round(wins / n * 100),
+        'kills': round(k / n, 1), 'deaths': round(d / n, 1), 'assists': round(a / n, 1),
+        'kda_ratio': 'Perfecto' if d == 0 else f'{(k + a) / d:.2f}',
+        'streak': [c['win'] for c in cards],
     }
 
 
@@ -107,8 +145,12 @@ def summoner_profile(name, tag):
                   profile_bg=user.profile_bg or 'default.png', profile_border=user.profile_border or 'none')
     is_owner = current_user.is_authenticated and current_user.id == user.id
 
-    solo_matches = [match_card(m, 'Ranked Solo')
-                    for m in user.solo_matches.order_by(SoloMatch.date.desc()).limit(10)]
+    def recent(queue, mode, limit=10):
+        rows = user.solo_matches.filter_by(queue_id=queue).order_by(SoloMatch.date.desc()).limit(limit)
+        return [match_card(m, mode) for m in rows]
+
+    solo_matches = recent(QUEUE_SOLO, 'Ranked Solo')
+    flex_matches = [] if user.is_retoq else recent(QUEUE_FLEX, 'Ranked Flex')
     top = player['top_champs'][0] if player['top_champs'] else None
     solo_data = {
         'matches': solo_matches,
@@ -119,6 +161,8 @@ def summoner_profile(name, tag):
     }
 
     ctx = dict(player=player, user=user, is_owner=is_owner, solo_data=solo_data, is_retoq=user.is_retoq,
+               flex_matches=flex_matches, solo_summary=history_summary(solo_matches),
+               flex_summary=history_summary(flex_matches),
                nuzlocke=None, nuzlocke_matches=[], nuzlocke_mvp=None, is_game_over=False, all_alive=False,
                nuzlocke_lane_img=lane_icon('FILL'), has_more_history=False,
                lane_pools={lane: sorted(pool) for lane, pool in LANE_POOLS.items()},

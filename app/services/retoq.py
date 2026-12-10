@@ -52,7 +52,7 @@ def current_week_index(season, now=None):
 
 def count_games(user_id, start, end):
     min_secs = current_app.config['RETOQ_MIN_GAME_SECONDS']
-    return (SoloMatch.query.filter(SoloMatch.user_id == user_id,
+    return (SoloMatch.query.filter(SoloMatch.user_id == user_id, SoloMatch.queue_id == 420,
                                    SoloMatch.date >= to_ms(start), SoloMatch.date < to_ms(end),
                                    SoloMatch.duration >= min_secs).count())
 

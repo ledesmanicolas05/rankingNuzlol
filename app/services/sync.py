@@ -43,7 +43,7 @@ def get_cache(user):
 def default_profile(user):
     return {
         'tier': 'UNRANKED', 'rank': '', 'lp': 0, 'wins': 0, 'losses': 0, 'winrate': 0,
-        'flex_tier': 'UNRANKED', 'flex_rank': '', 'flex_lp': 0,
+        'flex_tier': 'UNRANKED', 'flex_rank': '', 'flex_lp': 0, 'flex_wins': 0, 'flex_losses': 0, 'flex_winrate': 0,
         'top_champs': [], 'main_lane': 'FILL', 'icon': ddragon.profile_icon(29), 'level': 1,
     }
 
@@ -67,9 +67,12 @@ def refresh_profile(user):
     else:
         data.update(tier='UNRANKED', rank='', lp=0, wins=0, losses=0, winrate=0)
     if flex:
-        data.update(flex_tier=flex['tier'], flex_rank=flex['rank'], flex_lp=flex['leaguePoints'])
+        games = flex['wins'] + flex['losses']
+        data.update(flex_tier=flex['tier'], flex_rank=flex['rank'], flex_lp=flex['leaguePoints'],
+                    flex_wins=flex['wins'], flex_losses=flex['losses'],
+                    flex_winrate=round(flex['wins'] / games * 100, 1) if games else 0)
     else:
-        data.update(flex_tier='UNRANKED', flex_rank='', flex_lp=0)
+        data.update(flex_tier='UNRANKED', flex_rank='', flex_lp=0, flex_wins=0, flex_losses=0, flex_winrate=0)
 
     summoner = riot.summoner_by_puuid(user.riot_puuid)
     if summoner:
@@ -83,7 +86,7 @@ def refresh_profile(user):
             top.append({'name': champ, 'img': ddragon.champion_img(champ)})
     data['top_champs'] = top
 
-    lanes = [m.lane for m in user.solo_matches.order_by(SoloMatch.date.desc()).limit(20) if m.lane]
+    lanes = [m.lane for m in user.solo_matches.filter_by(queue_id=QUEUE_SOLO).order_by(SoloMatch.date.desc()).limit(20) if m.lane]
     data['main_lane'] = Counter(lanes).most_common(1)[0][0] if lanes else 'FILL'
     if data['main_lane'] == 'UTILITY':
         data['main_lane'] = 'SUPPORT'
@@ -129,9 +132,9 @@ def apply_rank_rewards(run, tier, rank, lp):
 # ---------------------------------------------------------------------------
 # SoloQ matches
 # ---------------------------------------------------------------------------
-def sync_solo_matches(user, count=20):
-    """Store new ranked SoloQ games for one user. Raises RiotAPIError."""
-    ids = riot.match_ids(user.riot_puuid, QUEUE_SOLO, count=count)
+def sync_ranked_matches(user, queue, count=20):
+    """Store new ranked games of one queue (SoloQ or Flex) for one user. Raises RiotAPIError."""
+    ids = riot.match_ids(user.riot_puuid, queue, count=count)
     known = {m for (m,) in db.session.query(SoloMatch.match_id).filter(
         SoloMatch.user_id == user.id, SoloMatch.match_id.in_(ids))} if ids else set()
     added = 0
@@ -146,7 +149,7 @@ def sync_solo_matches(user, count=20):
         if not me:
             continue
         db.session.add(SoloMatch(
-            user_id=user.id, match_id=match_id, champion_name=me['championName'], win=me['win'],
+            user_id=user.id, match_id=match_id, queue_id=queue, champion_name=me['championName'], win=me['win'],
             kda=f"{me['kills']}/{me['deaths']}/{me['assists']}", lane=me.get('teamPosition') or 'FILL',
             date=info['gameCreation'], duration=info['gameDuration'],
             match_data_json=json.dumps({
@@ -158,16 +161,26 @@ def sync_solo_matches(user, count=20):
         added += 1
     db.session.flush()
 
-    # Trim old history, but never games that a running Reto-Q still needs.
-    keep_after = retoq.history_floor_ms(user)
-    old = user.solo_matches.order_by(SoloMatch.date.desc()).offset(SOLO_HISTORY_KEEP).all()
+    # Trim old history per queue, but never SoloQ games that a running Reto-Q still needs.
+    keep_after = retoq.history_floor_ms(user) if queue == QUEUE_SOLO else None
+    old = (user.solo_matches.filter_by(queue_id=queue).order_by(SoloMatch.date.desc())
+           .offset(SOLO_HISTORY_KEEP).all())
     for m in old:
         if keep_after is None or (m.date or 0) < keep_after:
             db.session.delete(m)
 
-    retoq.check_weekly_limit(user)
+    if queue == QUEUE_SOLO:
+        retoq.check_weekly_limit(user)
     db.session.commit()
     return added
+
+
+def sync_solo_matches(user, count=20):
+    return sync_ranked_matches(user, QUEUE_SOLO, count)
+
+
+def sync_flex_matches(user, count=20):
+    return sync_ranked_matches(user, QUEUE_FLEX, count)
 
 
 # ---------------------------------------------------------------------------
@@ -285,6 +298,8 @@ def run_summary(run):
 def full_update(user):
     """Matches first (so main lane / Reto-Q counts are fresh), then profile."""
     sync_solo_matches(user)
+    if not user.is_retoq:
+        sync_flex_matches(user)
     run = user.active_run()
     if run:
         sync_nuzlocke_matches(user, run)

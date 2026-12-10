@@ -1,0 +1,43 @@
+{# Expects: title, matches, summary (or None), empty_text #}
+<section class="history-block">
+    <header class="history-head">
+        <h3 class="history-title">{{ title }}</h3>
+        {% if summary %}
+            <span class="history-sub">Últimas {{ summary.games }} partidas</span>
+        {% endif %}
+    </header>
+
+    {% if summary %}
+    <div class="history-summary">
+        <div class="hs-stat">
+            <span class="hs-label">Resultado</span>
+            <span class="hs-value"><b class="txt-win">{{ summary.wins }}V</b> <b class="txt-loss">{{ summary.losses }}D</b></span>
+        </div>
+        <div class="hs-stat hs-wide">
+            <span class="hs-label">Winrate {{ summary.winrate }}%</span>
+            <div class="hs-bar"><span style="width: {{ summary.winrate }}%"></span></div>
+        </div>
+        <div class="hs-stat">
+            <span class="hs-label">KDA promedio</span>
+            <span class="hs-value">{{ summary.kills }} / <span class="txt-loss">{{ summary.deaths }}</span> / {{ summary.assists }}</span>
+        </div>
+        <div class="hs-stat">
+            <span class="hs-label">Ratio</span>
+            <span class="hs-value txt-gold">{{ summary.kda_ratio }}</span>
+        </div>
+        <div class="hs-streak" aria-label="Racha reciente, de la más nueva a la más vieja">
+            {% for w in summary.streak %}<span class="{{ 'pip-win' if w else 'pip-loss' }}" title="{{ 'Victoria' if w else 'Derrota' }}"></span>{% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="match-list">
+        {% for match in matches %}
+            {% include 'partials/match_card.html' %}
+        {% else %}
+            <div class="empty-state-box">
+                <p>{{ empty_text }}</p>
+            </div>
+        {% endfor %}
+    </div>
+</section>

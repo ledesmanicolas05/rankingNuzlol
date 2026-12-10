@@ -78,28 +78,50 @@
     </div>
 </div>
 
-<div class="profile-tabs-section">
+{% macro rank_card(label, tier, rank, lp, wins, losses, winrate) %}
+    <div class="rank-card {{ 'is-unranked' if tier == 'UNRANKED' }}">
+        <img class="rank-crest" src="{{ rank_crest(tier) }}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+        <div class="rank-card-body">
+            <span class="rank-card-label">{{ label }}</span>
+            {% if tier == 'UNRANKED' %}
+                <span class="rank-card-tier">Sin rango</span>
+                <span class="rank-card-meta">Todavía no jugó sus partidas de clasificación</span>
+            {% else %}
+                <span class="rank-card-tier">{{ tier | capitalize }} {{ rank }} <small>{{ lp }} LP</small></span>
+                <span class="rank-card-meta"><b class="txt-win">{{ wins }}V</b> <b class="txt-loss">{{ losses }}D</b> · {{ winrate }}% winrate</span>
+                <div class="rank-card-bar"><span style="width: {{ winrate }}%"></span></div>
+            {% endif %}
+        </div>
+    </div>
+{% endmacro %}
+
+<div class="rank-strip">
+    {{ rank_card('Ranked Solo/Duo', player.tier, player.rank, player.lp, player.wins, player.losses, player.winrate) }}
+    {% if not is_retoq %}
+    {{ rank_card('Ranked Flex', player.flex_tier, player.flex_rank, player.flex_lp, player.flex_wins or 0, player.flex_losses or 0, player.flex_winrate or 0) }}
+    {% endif %}
+</div>
+
+<nav class="profile-tabs-section" aria-label="Secciones del perfil">
     <div class="tabs-buttons">
         {% if not is_retoq %}
-            <button class="tab-btn" onclick="switchMode(0)">FLEX</button>
-            <button class="tab-btn active" onclick="switchMode(1)">NUZLOL</button>
+            <button class="tab-btn" onclick="switchMode(0)"><span class="tab-label">Flex</span><span class="tab-meta">Historial 5v5</span></button>
+            <button class="tab-btn active" onclick="switchMode(1)"><span class="tab-label">Nuzlol</span><span class="tab-meta">Desafío</span></button>
         {% endif %}
-        
         <button class="tab-btn {% if is_retoq %}active{% endif %}" onclick="switchMode(2)">
-            {{ 'HISTORIAL RETOQ' if is_retoq else 'SOLO' }}
+            <span class="tab-label">{{ 'Reto-Q' if is_retoq else 'Solo' }}</span><span class="tab-meta">{{ 'Historial del reto' if is_retoq else 'Historial Solo/Duo' }}</span>
         </button>
     </div>
-    <div class="tabs-line"></div>
-</div>
+</nav>
 
 <div class="tab-content-container">
 
     {% if not is_retoq %}
     <div id="tab-0" class="tab-pane" style="display: none;">
-        <div class="empty-state-box">
-            <h3>Historial Flex</h3>
-            <p>Próximamente disponible.</p>
-        </div>
+        {% with title='Historial Flex', matches=flex_matches, summary=flex_summary,
+                 empty_text='No se encontraron partidas recientes de Flex.' %}
+            {% include 'partials/history_block.html' %}
+        {% endwith %}
     </div>
     {% endif %}
 
@@ -178,11 +200,12 @@
 
                     {% endif %}</div>
 
-                <div class="nuzlol-history-section" style="max-width: 800px; margin: 40px auto 0 auto; text-align: left;">
-                    <div style="border-bottom: 1px solid #c8aa6e; margin-bottom: 20px; padding-bottom: 10px;">
-                        <h3 style="color: #f0e6d2; font-family: sans-serif; text-transform: uppercase; margin: 0;">Historial Flex (Nómina Activa)</h3>
-                    </div>
-                    <div id="match-list-container" class="match-list" style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px;">
+                <div class="history-block">
+                    <header class="history-head">
+                        <h3 class="history-title">Partidas del desafío</h3>
+                        <span class="history-sub">Flex con tu equipo Nuzlocke</span>
+                    </header>
+                    <div id="match-list-container" class="match-list">
                         {% if nuzlocke_matches %}
                             {% for match in nuzlocke_matches %}
                                 {% include 'partials/match_card.html' %}
@@ -229,25 +252,10 @@
         {% endif %}
     </div>
     {% endif %} <div id="tab-2" class="tab-pane {{ 'active' if is_retoq else '' }}">
-        <div class="nuzlol-history-section" style="max-width: 800px; margin: 40px auto 0 auto; text-align: left;">
-            <div style="border-bottom: 1px solid #c8aa6e; margin-bottom: 20px; padding-bottom: 10px;">
-                <h3 style="color: #f0e6d2; font-family: sans-serif; text-transform: uppercase; margin: 0;">
-                    {{ 'Historial RetoQ' if is_retoq else 'Historial Solo/Duo' }}
-                </h3>
-            </div>
-            
-            <div class="match-list" style="display: flex; flex-direction: column; gap: 10px;">
-                {% if solo_data and solo_data.matches %}
-                    {% for match in solo_data.matches %}
-                        {% include 'partials/match_card.html' %}
-                    {% endfor %}
-                {% else %}
-                    <div style="text-align: center; padding: 30px; background: rgba(20, 20, 30, 0.6); border: 1px dashed #555; color: #a09b8c; border-radius: 8px;">
-                        <p>No se encontraron partidas recientes.</p>
-                    </div>
-                {% endif %}
-            </div>
-        </div>
+        {% with title=('Historial Reto-Q' if is_retoq else 'Historial Solo/Duo'), matches=solo_data.matches,
+                 summary=solo_summary, empty_text='No se encontraron partidas recientes.' %}
+            {% include 'partials/history_block.html' %}
+        {% endwith %}
     </div>
 </div>
 

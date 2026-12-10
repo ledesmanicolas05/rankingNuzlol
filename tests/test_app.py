@@ -242,3 +242,32 @@ def test_retoq_over_limit_ban_and_season_end(app, fake_riot):
     retoq.judge_due_weeks(sync_user=sync.safe_full_update)
     assert season.status == 'finished' and season.winner_user_id is None
     assert not db.session.get(User, a.id).is_retoq
+
+
+# --- Flex history -------------------------------------------------------------
+def test_flex_history_is_stored_and_shown_apart_from_solo(client, fake_riot):
+    ana = make_user(fake_riot, 'Ana')
+    now = to_ms(utcnow())
+    fake_riot.add_match('LA2_S1', QUEUE_SOLO, now - 60_000, [(ana.riot_puuid, 'Ahri', True)])
+    fake_riot.add_match('LA2_F1', QUEUE_FLEX, now - 30_000, [(ana.riot_puuid, 'Garen', False)])
+    fake_riot.add_match('LA2_F2', QUEUE_FLEX, now, [(ana.riot_puuid, 'Darius', True)])
+    sync.full_update(ana)
+
+    assert {m.match_id: m.queue_id for m in SoloMatch.query.filter_by(user_id=ana.id)} == {
+        'LA2_S1': QUEUE_SOLO, 'LA2_F1': QUEUE_FLEX, 'LA2_F2': QUEUE_FLEX}
+    page = client.get('/summoner/Ana/LAS').get_data(as_text=True)
+    assert 'Garen' in page and 'Darius' in page and 'Ranked Flex' in page
+    for modal in ('roulette-modal', 'champ-modal', 'confirm-modal'):  # used by the page scripts
+        assert f'id="{modal}"' in page
+
+
+def test_flex_games_do_not_count_for_retoq(app, fake_riot):
+    ana = make_user(fake_riot, 'Ana')
+    now = to_ms(utcnow())
+    for i in range(3):
+        fake_riot.add_match(f'LA2_F{i}', QUEUE_FLEX, now - i * 60_000, [(ana.riot_puuid, 'Garen', True)])
+    fake_riot.add_match('LA2_S0', QUEUE_SOLO, now, [(ana.riot_puuid, 'Ahri', True)])
+    sync.sync_flex_matches(ana)
+    sync.sync_solo_matches(ana)
+    start = utcnow() - timedelta(hours=1)
+    assert retoq.count_games(ana.id, start, utcnow() + timedelta(minutes=1)) == 1
