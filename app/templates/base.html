@@ -5,6 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}LoL Ranking K{% endblock %}</title>
+    {# Link previews (LinkedIn, WhatsApp, Discord...) #}
+    {% set og_image = url_for('static', filename='img/og.png', _external=True, _scheme='https') %}
+    <meta name="description" content="Ranking de League of Legends con datos reales de Riot, desafío Nuzlocke, Reto-Q y tienda de cosméticos.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="rankingNuzlol">
+    <meta property="og:title" content="rankingNuzlol · Ranking de League of Legends">
+    <meta property="og:description" content="Ranking con datos reales de Riot, desafío Nuzlocke, Reto-Q y tienda de cosméticos.">
+    <meta property="og:url" content="{{ request.url | replace('http://', 'https://') }}">
+    <meta property="og:image" content="{{ og_image }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="627">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo_k.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
