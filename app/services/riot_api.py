@@ -105,8 +105,14 @@ class RiotClient:
     def is_in_game(self, puuid):
         return self._get(self._platform(f'/lol/spectator/v5/active-games/by-summoner/{puuid}')) is not None
 
-    def match_ids(self, puuid, queue, count=20, start_time=None):
-        params = {'queue': queue, 'start': 0, 'count': count}
+    def match_ids(self, puuid, queue=None, count=20, start_time=None, match_type=None):
+        """Recent match ids. Filter by `queue` id, or by `match_type` ('ranked', 'normal'...) when the
+        queue id is unknown (Ranked 5s has no published id)."""
+        params = {'start': 0, 'count': count}
+        if queue is not None:
+            params['queue'] = queue
+        if match_type:
+            params['type'] = match_type
         if start_time:
             params['startTime'] = int(start_time)  # epoch seconds
         return self._get(self._regional(f'/lol/match/v5/matches/by-puuid/{puuid}/ids'), params=params) or []

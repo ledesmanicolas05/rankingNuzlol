@@ -1,23 +1,21 @@
 {% extends "base.html" %}
+{% from "partials/cosmetics.html" import bg_preview, frame_preview %}
 
-{% block title %}Tienda Hextech - Nuzlol{% endblock %}
+{% block title %}Tienda Hextech · rankingNuzlol{% endblock %}
 
 {% macro shop_card(item, kind) %}
     {% set owned = item.id in owned_ids %}
     {% set equipped = (kind == 'background' and current_user.profile_bg == item.image_url)
                    or (kind == 'border' and current_user.profile_border == item.image_url) %}
     {% set missing = item.price - current_user.points %}
-    {% set img = url_for('static', filename='img/' ~ ('bgs/' if kind == 'background' else 'borders/') ~ item.image_url) %}
     <article class="shop-item {{ 'is-owned' if owned }} {{ 'is-equipped' if equipped }} {{ 'is-locked' if not owned and missing > 0 }}">
         <div class="shop-item-media {{ 'media-frame' if kind == 'border' else 'media-bg' }}">
             {% if kind == 'border' %}
-                <div class="frame-preview">
-                    <img class="frame-preview-icon" src="{{ my_icon or default_icon }}" alt="">
-                    <img class="frame-preview-border" src="{{ img }}" alt="{{ item.name }}">
-                </div>
+                {{ frame_preview(item.image_url, my_icon or default_icon) }}
             {% else %}
-                <img class="bg-preview" src="{{ img }}" alt="{{ item.name }}" loading="lazy">
+                {{ bg_preview(item.image_url, item.name) }}
             {% endif %}
+            {% if item.image_url.startswith('fx:') %}<span class="shop-tag tag-animated"><i class="fa-solid fa-wave-square" aria-hidden="true"></i> Animado</span>{% endif %}
             {% if equipped %}
                 <span class="shop-tag tag-equipped">Equipado</span>
             {% elif owned %}
@@ -43,7 +41,7 @@
                     {% else %}
                         <button class="shop-btn btn-gold"
                                 data-buy="{{ item.id }}" data-name="{{ item.name }}" data-price="{{ item.price }}"
-                                data-img="{{ img }}" data-kind="{{ kind }}">Comprar</button>
+                                data-kind="{{ kind }}">Comprar</button>
                     {% endif %}
                 {% endif %}
             </div>
@@ -128,7 +126,6 @@
     const points = {{ current_user.points }};
     const current = { bg: {{ (current_user.profile_bg or 'default.png') | tojson }}, border: {{ (current_user.profile_border or 'none') | tojson }} };
     const dialog = document.getElementById('buy-dialog');
-    const myIcon = {{ (my_icon or default_icon) | tojson }};
     let pending = null;
 
     document.querySelectorAll('[data-buy]').forEach(btn => btn.addEventListener('click', () => {
@@ -137,11 +134,12 @@
         document.getElementById('buy-name').textContent = btn.dataset.name;
         document.getElementById('buy-price').textContent = price + ' pts';
         document.getElementById('buy-rest').textContent = (points - price) + ' pts';
+        // Reuse the card's own preview (image or animated), without its badges.
         const media = document.getElementById('buy-media');
+        const source = btn.closest('.shop-item').querySelector('.shop-item-media');
         media.className = 'shop-dialog-media ' + (btn.dataset.kind === 'border' ? 'media-frame' : 'media-bg');
-        media.innerHTML = btn.dataset.kind === 'border'
-            ? `<div class="frame-preview"><img class="frame-preview-icon" src="${esc(myIcon)}" alt=""><img class="frame-preview-border" src="${esc(btn.dataset.img)}" alt=""></div>`
-            : `<img class="bg-preview" src="${esc(btn.dataset.img)}" alt="">`;
+        media.innerHTML = source.innerHTML;
+        media.querySelectorAll('.shop-tag').forEach(t => t.remove());
         dialog.showModal();
     }));
 

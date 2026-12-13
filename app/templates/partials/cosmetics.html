@@ -1,0 +1,43 @@
+{# Cosmetics drawn in code ("fx:<key>") and the classic image ones, in one place. #}
+
+{% macro bg_layer(value) -%}
+    {% if not value or value == 'default.png' %}
+    <div class="fxbg fxbg-classic" aria-hidden="true"></div>
+    {% elif value.startswith('fx:') %}
+    <div class="fxbg fxbg-{{ value[3:] }}" aria-hidden="true">
+        {%- for i in range(16) %}<i style="--n:{{ i }}"></i>{% endfor -%}
+    </div>
+    {% endif %}
+{%- endmacro %}
+
+{# Inline style for a classic image background; empty for animated ones. #}
+{% macro bg_style(value) -%}
+    {%- if value and value != 'default.png' and not value.startswith('fx:') -%}
+    background-image: url('{{ url_for('static', filename='img/bgs/' ~ (value or 'default.png')) }}');
+    {%- endif -%}
+{%- endmacro %}
+
+{% macro frame(value, cls='summoner-border-overlay') -%}
+    {% if value and value.startswith('fx:') %}
+    <span class="fxframe fxframe-{{ value[3:] }}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    {% elif value and value != 'none' %}
+    <img src="{{ url_for('static', filename='img/borders/' ~ value) }}" class="{{ cls }}" alt="">
+    {% endif %}
+{%- endmacro %}
+
+{# A small square preview of a background, for the shop and the settings picker. #}
+{% macro bg_preview(value, name='') -%}
+    {% if not value or value == 'default.png' or value.startswith('fx:') %}
+    <div class="bg-preview fx-preview">{{ bg_layer(value) }}</div>
+    {% else %}
+    <img class="bg-preview" src="{{ url_for('static', filename='img/bgs/' ~ (value or 'default.png')) }}" alt="{{ name }}" loading="lazy">
+    {% endif %}
+{%- endmacro %}
+
+{# The user's icon wearing a frame. #}
+{% macro frame_preview(value, icon) -%}
+    <div class="frame-preview">
+        <img class="frame-preview-icon" src="{{ icon }}" alt="">
+        {{ frame(value, 'frame-preview-border') }}
+    </div>
+{%- endmacro %}

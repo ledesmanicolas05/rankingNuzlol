@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{# Shared split-screen layout for login and register: champion art on one side, the form on the other. #}
+
+
+{% block body_class %}page-gate{% endblock %}
+{% block main_class %}gate-main{% endblock %}
+{% block flashes %}{% endblock %}
+{% block head %}
+    <link rel="preload" as="image" fetchpriority="high"
+          href="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/{{ splash.id }}_0.jpg">
+{% endblock %}
+
+{% block content %}
+<div class="gate">
+    <aside class="gate-art">
+        <img class="gate-splash"
+             src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/{{ splash.id }}_0.jpg"
+             style="object-position: {{ splash.pos }}" width="1215" height="717" alt="" decoding="async" fetchpriority="high">
+        <div class="gate-art-copy">
+            <p class="gate-claim">{% block claim %}{% endblock %}</p>
+            <ul class="gate-facts">
+                <li><i class="fa-solid fa-ranking-star" aria-hidden="true"></i>Ranking con datos reales de Riot</li>
+                <li><i class="fa-solid fa-dice" aria-hidden="true"></i>Desafío Nuzlocke con campeones al azar</li>
+                <li><i class="fa-solid fa-skull" aria-hidden="true"></i>Reto-Q: 5 partidas por semana o quedas fuera</li>
+            </ul>
+        </div>
+        <span class="gate-credit">{{ splash.id }} · arte de Riot Games</span>
+    </aside>
+
+    <section class="gate-panel">
+        <div class="gate-card">
+            <svg class="gate-frame" aria-hidden="true" preserveAspectRatio="none">
+                <rect x="0.5" y="0.5" pathLength="1"></rect>
+            </svg>
+            <img class="gate-emblem" src="{{ url_for('static', filename='img/logo_k.png') }}" alt="">
+            <h1 class="gate-title">{% block heading %}{% endblock %}</h1>
+            <p class="gate-lead">{% block lead %}{% endblock %}</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                <div class="gate-flash gate-flash-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
+                {% endfor %}
+            {% endwith %}
+
+            {% block form %}{% endblock %}
+
+            <p class="gate-switch">{% block switch %}{% endblock %}</p>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    // Riot ID: pasting "Name#TAG" into either box fills both.
+    document.querySelectorAll('[data-riot-id]').forEach(group => {
+        const [name, tag] = group.querySelectorAll('input');
+        const split = e => {
+            const text = (e.clipboardData || window.clipboardData).getData('text').trim();
+            const at = text.lastIndexOf('#');
+            if (at < 1) return;
+            e.preventDefault();
+            name.value = text.slice(0, at).trim();
+            tag.value = text.slice(at + 1).trim();
+            tag.focus();
+        };
+        name.addEventListener('paste', split);
+        tag.addEventListener('paste', split);
+        // Typing "#" in the name jumps to the tag.
+        name.addEventListener('keydown', e => { if (e.key === '#') { e.preventDefault(); tag.focus(); tag.select(); } });
+        tag.addEventListener('input', () => { tag.value = tag.value.replace(/^#/, ''); });
+    });
+
+    // Show / hide password.
+    document.querySelectorAll('[data-pw-toggle]').forEach(btn => {
+        const input = btn.parentElement.querySelector('input');
+        btn.addEventListener('click', () => {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show);
+            btn.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+            btn.querySelector('i').className = show ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+        });
+    });
+
+    // Caps Lock warning on password fields.
+    document.querySelectorAll('.pw-input').forEach(input => {
+        const note = input.closest('.gate-field').querySelector('.gate-caps');
+        const check = e => { if (e.getModifierState) note.hidden = !e.getModifierState('CapsLock'); };
+        input.addEventListener('keyup', check);
+        input.addEventListener('keydown', check);
+        input.addEventListener('blur', () => { note.hidden = true; });
+    });
+
+    // Password strength (register only).
+    const meter = document.querySelector('[data-pw-meter]');
+    if (meter) {
+        const input = meter.closest('.gate-field').querySelector('input');
+        const text = document.querySelector('[data-pw-meter-text]');
+        const labels = ['Mínimo 6 caracteres.', 'Débil: suma números o símbolos.', 'Aceptable.', 'Buena.', 'Muy fuerte.'];
+        input.addEventListener('input', () => {
+            const v = input.value;
+            let score = 0;
+            if (v.length >= 6) {
+                score = 1;
+                if (v.length >= 10) score++;
+                if (/\d/.test(v) && /[a-zA-Z]/.test(v)) score++;
+                if (/[^a-zA-Z0-9]/.test(v) || /[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+            }
+            meter.dataset.score = score;
+            text.textContent = v ? labels[score] : labels[0];
+        });
+    }
+
+    // Confirm password: live match check.
+    const confirm = document.querySelector('[data-pw-confirm]');
+    if (confirm) {
+        const first = document.getElementById(confirm.dataset.pwConfirm);
+        const wrap = confirm.closest('.pw');
+        const note = document.querySelector('[data-pw-mismatch]');
+        const sync = () => {
+            const state = !confirm.value ? '' : confirm.value === first.value ? 'match' : 'mismatch';
+            wrap.dataset.state = state;
+            // Only nag once the second password is at least as long as the first.
+            note.hidden = !(state === 'mismatch' && confirm.value.length >= first.value.length);
+        };
+        confirm.addEventListener('input', sync);
+        first.addEventListener('input', sync);
+    }
+
+    // Submit: lock the button so a slow Riot lookup is never sent twice.
+    document.querySelectorAll('.gate-form').forEach(form => {
+        form.addEventListener('submit', () => {
+            const btn = form.querySelector('.gate-submit');
+            btn.disabled = true;
+            btn.classList.add('is-busy');
+            btn.querySelector('.gate-submit-label').textContent = btn.dataset.busy;
+        });
+    });
+    // Coming back with the browser's back button must not leave it locked.
+    window.addEventListener('pageshow', e => {
+        if (!e.persisted) return;
+        document.querySelectorAll('.gate-submit').forEach(btn => {
+            btn.disabled = false; btn.classList.remove('is-busy');
+            btn.querySelector('.gate-submit-label').textContent = btn.dataset.idle;
+        });
+    });
+
+    // Focus the first empty field, or the first field with an error.
+    const target = document.querySelector('.has-error input') ||
+        [...document.querySelectorAll('.gate-form input:not([type=hidden]):not([type=checkbox])')].find(i => !i.value);
+    if (target && window.matchMedia('(min-width: 769px)').matches) target.focus({preventScroll: true});
+})();
+</script>
+{% endblock %}

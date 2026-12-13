@@ -200,7 +200,7 @@ def test_retoq_weekly_judgement(app, fake_riot):
     for u in players:
         retoq.set_ready(u, True)
     season = RetoQSeason.query.one()
-    season.started_at = utcnow() - timedelta(days=7, hours=1)  # week 1 is over
+    season.started_at = utcnow() - timedelta(days=7, hours=3)  # week 1 is over (and past the 2 h grace)
     db.session.commit()
     week_start = to_ms(season.started_at)
 
@@ -271,3 +271,16 @@ def test_flex_games_do_not_count_for_retoq(app, fake_riot):
     sync.sync_solo_matches(ana)
     start = utcnow() - timedelta(hours=1)
     assert retoq.count_games(ana.id, start, utcnow() + timedelta(minutes=1)) == 1
+
+
+def test_nuzlocke_counts_ranked_5s_but_not_solo(client, fake_riot):
+    user = make_user(fake_riot, 'Ana')
+    login(client, 'Ana')
+    start_run(client)
+    run = user.active_run()
+    now = to_ms(utcnow())
+    fake_riot.add_match('LA2_R5', 9999, now - 60_000, [(user.riot_puuid, 'Ahri', True)])       # Ranked 5s
+    fake_riot.add_match('LA2_SQ', QUEUE_SOLO, now - 30_000, [(user.riot_puuid, 'Ahri', True)])  # Solo/Duo
+    sync.sync_nuzlocke_matches(user, run)
+    recorded = {m.match_id for m in NuzlockeMatch.query.filter_by(run_id=run.id)}
+    assert recorded == {'LA2_R5'}

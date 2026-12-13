@@ -41,8 +41,14 @@ class FakeRiot:
     def is_in_game(self, puuid):
         return puuid in self.live
 
-    def match_ids(self, puuid, queue, count=20, start_time=None):
-        return self.by_puuid.get((puuid, queue), [])[:count]
+    def match_ids(self, puuid, queue=None, count=20, start_time=None, match_type=None):
+        if queue is not None:
+            return self.by_puuid.get((puuid, queue), [])[:count]
+        # type=ranked: every ranked queue of this player, newest first
+        ids = [m for (pu, q), ms in self.by_puuid.items() if pu == puuid and q in self.RANKED for m in ms]
+        return sorted(ids, key=lambda m: self.matches[m]['info']['gameCreation'], reverse=True)[:count]
+
+    RANKED = {420, 440, 700, 9999}  # 9999 stands in for Ranked 5s, whose real id is unpublished
 
     def match(self, match_id):
         return self.matches.get(match_id)
@@ -62,8 +68,8 @@ class FakeRiot:
                 'totalMinionsKilled': 150, 'neutralMinionsKilled': 10, 'teamPosition': 'JUNGLE',
                 'riotIdGameName': puuid, 'riotIdTagline': 'LAS',
             })
-        self.matches[match_id] = {'info': {'gameCreation': created_ms, 'gameDuration': duration,
-                                           'participants': parts, 'teams': [], 'gameMode': 'CLASSIC'}}
+        self.matches[match_id] = {'info': {'gameCreation': created_ms, 'gameDuration': duration, 'queueId': queue,
+                                           'mapId': 11, 'participants': parts, 'teams': [], 'gameMode': 'CLASSIC'}}
         for puuid, _, _ in players:
             self.by_puuid.setdefault((puuid, queue), []).insert(0, match_id)
 

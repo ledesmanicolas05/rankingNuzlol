@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{% block title %}LoL Ranking K{% endblock %}</title>
+    <title>{% block title %}{% if title %}{{ title }} · {% endif %}rankingNuzlol{% endblock %}</title>
     {# Link previews (LinkedIn, WhatsApp, Discord...) #}
     {% set og_image = url_for('static', filename='img/og.png', _external=True, _scheme='https') %}
     <meta name="description" content="Ranking de League of Legends con datos reales de Riot, desafío Nuzlocke, Reto-Q y tienda de cosméticos.">
@@ -22,33 +22,44 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head %}{% endblock %}
 </head>
-<body class="{{ 'mode-retoq' if current_user.is_authenticated and current_user.is_retoq else '' }}">
+<body class="{{ 'mode-retoq' if current_user.is_authenticated and current_user.is_retoq else '' }} {{ 'motion-off' if current_user.is_authenticated and not current_user.prefs.motion }} {% block body_class %}{% endblock %}">
 
-    <nav class="navbar-premium">
-        <a href="{{ url_for('main.home') }}" class="nav-logo-container" aria-label="Inicio">
-            <img src="{{ url_for('static', filename='img/logo_k.png') }}" alt="K" class="nav-logo-img">
-        </a>
+    <div class="site-ambient" aria-hidden="true"><i></i><i></i><i></i></div>
 
-        <div class="nav-search-wrapper">
-            <i class="fa-solid fa-magnifying-glass search-lead-icon" aria-hidden="true"></i>
-            <input type="search" id="search-input" class="search-input-field" placeholder="Buscar invocador..."
-                   autocomplete="off" aria-label="Buscar invocador">
-            <div id="search-results" class="search-dropdown" role="listbox"></div>
-        </div>
-
-        <div class="nav-user-section">
-            <a href="{{ url_for('retoq.index') }}" class="nav-icon-btn nav-retoq-btn" title="Reto-Q">
-                <i class="fa-solid fa-skull"></i><span class="nav-btn-label">Reto-Q</span>
+    {% set ep = request.endpoint or '' %}
+    <nav class="navbar-premium" aria-label="Principal">
+        <div class="nav-inner">
+            <a href="{{ url_for('main.home') }}" class="nav-logo-container" aria-label="rankingNuzlol, inicio">
+                <img src="{{ url_for('static', filename='img/logo_k.png') }}" alt="" class="nav-logo-img">
+                <span class="nav-wordmark">ranking<b>Nuzlol</b></span>
             </a>
-            {% if not (current_user.is_authenticated and current_user.is_retoq) %}
-            <a href="{{ url_for('main.shop') }}" class="nav-icon-btn" title="Tienda Hextech">
-                <i class="fa-solid fa-cart-shopping"></i><span class="nav-btn-label">Tienda</span>
-            </a>
-            {% endif %}
 
+            <div class="nav-links" data-nav-links>
+                <a href="{{ url_for('main.home') }}" class="nav-link {{ 'is-active' if ep == 'main.home' }}"{% if ep == 'main.home' %} aria-current="page"{% endif %}>
+                    <i class="fa-solid fa-ranking-star" aria-hidden="true"></i><span>Ranking</span></a>
+                <a href="{{ url_for('retoq.index') }}" class="nav-link nav-link-retoq {{ 'is-active' if ep.startswith('retoq.') }}"{% if ep.startswith('retoq.') %} aria-current="page"{% endif %}>
+                    <i class="fa-solid fa-skull" aria-hidden="true"></i><span>Reto-Q</span></a>
+                {% if not (current_user.is_authenticated and current_user.is_retoq) %}
+                <a href="{{ url_for('main.shop') }}" class="nav-link {{ 'is-active' if ep == 'main.shop' }}"{% if ep == 'main.shop' %} aria-current="page"{% endif %}>
+                    <i class="fa-solid fa-gem" aria-hidden="true"></i><span>Tienda</span></a>
+                {% endif %}
+                <span class="nav-link-ink" aria-hidden="true"></span>
+            </div>
+
+            <div class="nav-search-wrapper">
+                <i class="fa-solid fa-magnifying-glass search-lead-icon" aria-hidden="true"></i>
+                <input type="search" id="search-input" class="search-input-field" placeholder="Buscar invocador"
+                       autocomplete="off" aria-label="Buscar invocador">
+                <kbd class="search-kbd" aria-hidden="true">/</kbd>
+                <div id="search-results" class="search-dropdown" role="listbox"></div>
+            </div>
+
+            <div class="nav-user-section">
             {% if current_user.is_authenticated %}
                 <div class="dropdown-container">
+                    {% if not current_user.is_retoq %}<a href="{{ url_for('main.shop') }}" class="nav-points" title="Tus puntos para la tienda"><i class="fa-solid fa-diamond" aria-hidden="true"></i>{{ current_user.points }}</a>{% endif %}
                     <button type="button" class="user-icon-link" id="userMenuBtn" aria-haspopup="true" aria-expanded="false">
                         <span class="user-info-text">
                             <span class="user-name-text">{{ current_user.riot_name }}</span>
@@ -60,7 +71,7 @@
                     <div class="dropdown-menu" id="userDropdown">
                         <div class="dropdown-header">
                             <span class="dd-name">{{ current_user.riot_name }}</span>
-                            <span class="dd-tag">#{{ current_user.riot_tag }} · {{ current_user.points }} pts</span>
+                            <span class="dd-tag">#{{ current_user.riot_tag }}</span>
                         </div>
                         <a href="{{ url_for('main.summoner_profile', name=current_user.riot_name, tag=current_user.riot_tag) }}" class="dropdown-item">
                             <i class="fa-solid fa-user"></i> Mi perfil
@@ -78,13 +89,15 @@
                     </div>
                 </div>
             {% else %}
-                <a href="{{ url_for('auth.login') }}" class="btn-nav-premium">Ingresar</a>
-                <a href="{{ url_for('auth.register') }}" class="btn-nav-premium btn-register-premium">Registrarse</a>
+                <a href="{{ url_for('auth.login') }}" class="btn-nav-premium {{ 'is-current' if request.endpoint == 'auth.login' }}"{% if request.endpoint == 'auth.login' %} aria-current="page"{% endif %}>Ingresar</a>
+                <a href="{{ url_for('auth.register') }}" class="btn-nav-premium btn-register-premium {{ 'is-current' if request.endpoint == 'auth.register' }}"{% if request.endpoint == 'auth.register' %} aria-current="page"{% endif %}>Registrarse</a>
             {% endif %}
+            </div>
         </div>
     </nav>
 
-    <main class="container main-content-spacer">
+    <main class="{% block main_class %}container main-content-spacer{% endblock %}">
+        {% block flashes %}
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 <div class="flash-messages-container">
@@ -94,6 +107,7 @@
                 </div>
             {% endif %}
         {% endwith %}
+        {% endblock %}
 
         {% block content %}{% endblock %}
     </main>
@@ -129,6 +143,44 @@
         setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3500);
     }
 
+    // ---- Navbar gains depth once the page scrolls ----------------------
+    (function () {
+        const nav = document.querySelector('.navbar-premium');
+        const sync = () => nav.classList.toggle('is-scrolled', window.scrollY > 8);
+        const measure = () => document.documentElement.style.setProperty('--nav-h', nav.offsetHeight + 'px');
+        sync(); measure();
+        window.addEventListener('scroll', sync, {passive: true});
+        window.addEventListener('resize', measure);
+
+        // The gold ink sits under the current page link and slides to whichever link is hovered.
+        const links = nav.querySelector('[data-nav-links]');
+        const ink = links && links.querySelector('.nav-link-ink');
+        if (ink) {
+            const place = el => {
+                if (!el) { ink.style.opacity = 0; return; }
+                ink.style.opacity = 1;
+                ink.style.width = el.offsetWidth + 'px';
+                ink.style.transform = `translateX(${el.offsetLeft}px)`;
+                ink.classList.toggle('is-retoq', el.classList.contains('nav-link-retoq'));
+            };
+            const home = () => place(links.querySelector('.nav-link.is-active'));
+            links.querySelectorAll('.nav-link').forEach(l => l.addEventListener('mouseenter', () => place(l)));
+            links.addEventListener('mouseleave', home);
+            requestAnimationFrame(() => { ink.classList.add('no-anim'); home(); requestAnimationFrame(() => ink.classList.remove('no-anim')); });
+            window.addEventListener('resize', home);
+            document.fonts && document.fonts.ready.then(home);
+        }
+
+        // "/" jumps to the summoner search from anywhere (except while typing).
+        document.addEventListener('keydown', e => {
+            if (e.key !== '/' || e.ctrlKey || e.metaKey) return;
+            const t = e.target;
+            if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+            const input = document.getElementById('search-input');
+            if (input && input.offsetParent) { e.preventDefault(); input.focus(); }
+        });
+    })();
+
     // ---- User menu ------------------------------------------------------
     (function () {
         const btn = document.getElementById('userMenuBtn');
@@ -141,6 +193,11 @@
         });
         document.addEventListener('click', e => {
             if (!menu.contains(e.target)) { menu.classList.remove('show'); btn.setAttribute('aria-expanded', false); }
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && menu.classList.contains('show')) {
+                menu.classList.remove('show'); btn.setAttribute('aria-expanded', false); btn.focus();
+            }
         });
     })();
 

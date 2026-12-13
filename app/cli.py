@@ -13,6 +13,19 @@ DEFAULT_SHOP_ITEMS = [
     ('Viego', 'background', 'viego.jpg', 800),
     ('Marco Oro', 'border', 'gold.png', 500),
     ('Marco Diamante', 'border', 'diamond.png', 1200),
+    # Animated, drawn in code ("fx:<key>", see templates/partials/cosmetics.html and style.css section 22)
+    ('Polvo estelar', 'background', 'fx:stardust', 600),
+    ('Brasas de Noxus', 'background', 'fx:embers', 900),
+    ('Aurora de Freljord', 'background', 'fx:aurora', 1000),
+    ('Núcleo Hextech', 'background', 'fx:hextech', 1200),
+    ('Abismo', 'background', 'fx:abyss', 1400),
+    ('Tormenta', 'background', 'fx:storm', 1600),
+    ('Órbita', 'border', 'fx:orbit', 700),
+    ('Escarcha', 'border', 'fx:frost', 900),
+    ('Llamarada', 'border', 'fx:blaze', 1000),
+    ('Voltaje', 'border', 'fx:volt', 1100),
+    ('Anillo Hextech', 'border', 'fx:hexring', 1300),
+    ('Corona Real', 'border', 'fx:royal', 1800),
 ]
 
 

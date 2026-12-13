@@ -1,6 +1,6 @@
 import random
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app import db
@@ -28,7 +28,8 @@ def _my_run():
 
 
 def _payload():
-    return request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
 
 
 def _add_champion(run, champ_id):
@@ -71,8 +72,8 @@ def reset():
     run = _my_run()
     if run:
         run.is_active = False
+        run.roulette_pending = None
         db.session.commit()
-    session.pop('roulette', None)
     if request.is_json:
         return jsonify({'success': True})
     flash('Nuzlocke finalizado.', 'success')
@@ -86,8 +87,8 @@ def toggle_pause():
     if run:
         run.is_paused = not run.is_paused
         db.session.commit()
-        flash('Radar en pausa: tus partidas Flex no contarán.' if run.is_paused else 'Radar reanudado.', 'success')
-    return redirect(url_for('main.settings'))
+        flash('Radar en pausa: tus partidas Flex y Ranked 5s no contarán.' if run.is_paused else 'Radar reanudado.', 'success')
+    return redirect(url_for('main.settings', _anchor='nuzlocke'))
 
 
 # --- Division reward: roulette ---------------------------------------------
@@ -98,12 +99,22 @@ def roulette_spin():
     if not run or not run.reward_division:
         return _fail('No tienes tiradas disponibles.')
     owned = {c.champion_id for c in run.champions}
+    # A result already drawn stays drawn: spinning again replays it instead of re-rolling.
+    if run.roulette_pending and run.roulette_pending not in owned:
+        winner = run.roulette_pending
+        pool = [c for c in LANE_POOLS.get(run.lane, []) if c not in owned] or [winner]
+        return _spin_reply(winner, pool)
     pool = [c for c in LANE_POOLS.get(run.lane, []) if c not in owned] or \
            [c for c in ddragon.champ_ids if c not in owned]
     if not pool:
         return _fail('No quedan campeones para sortear.')
     winner = random.choice(pool)
-    session['roulette'] = {'run_id': run.id, 'champion': winner}
+    run.roulette_pending = winner
+    db.session.commit()
+    return _spin_reply(winner, pool)
+
+
+def _spin_reply(winner, pool):
     filler = [random.choice(pool) for _ in range(ROULETTE_LENGTH)]
     filler[ROULETTE_WINNER_INDEX] = winner
     items = [{'id': c, 'img': ddragon.champion_img(c)} for c in filler]
@@ -112,10 +123,9 @@ def roulette_spin():
 
 
 def _pending_roulette(run):
-    pending = session.get('roulette')
-    if not run or not run.reward_division or not pending or pending.get('run_id') != run.id:
+    if not run or not run.reward_division:
         return None
-    return pending['champion']
+    return run.roulette_pending
 
 
 @nuzlocke_bp.route('/roulette/accept', methods=['POST'])
@@ -129,7 +139,7 @@ def roulette_accept():
         return _fail('Ya tienes ese campeón.')
     _add_champion(run, champ)
     run.reward_division = False
-    session.pop('roulette', None)
+    run.roulette_pending = None
     db.session.commit()
     return jsonify({'success': True})
 
@@ -141,11 +151,11 @@ def roulette_gamble():
     run = _my_run()
     if not _pending_roulette(run):
         return _fail('Primero gira la ruleta.')
-    session.pop('roulette', None)
     result = random.choice(['YES', 'NO'])
+    run.roulette_pending = None  # YES: a fresh spin; NO: the reward is gone
     if result == 'NO':
         run.reward_division = False
-        db.session.commit()
+    db.session.commit()
     return jsonify({'success': True, 'result': result})
 
 

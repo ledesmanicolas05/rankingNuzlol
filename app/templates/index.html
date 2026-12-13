@@ -3,18 +3,35 @@
 {% block title %}Ranking - LoL Nuzlocke{% endblock %}
 
 {% block content %}
-<section class="ranking-container">
-    <div class="ranking-header-container">
-        <div class="tabs-wrapper" role="tablist">
-            <button class="rank-tab-btn" data-tab="FLEX" role="tab">Flex</button>
-            <button class="rank-tab-btn active" data-tab="NUZLOL" role="tab">Nuzlol</button>
-            <button class="rank-tab-btn" data-tab="SOLO" role="tab">Solo/Duo</button>
-        </div>
-        <div class="search-wrapper">
-            <input type="search" placeholder="Filtrar invocador..." id="table-filter" aria-label="Filtrar invocador">
-            <i class="fa-solid fa-filter search-icon" aria-hidden="true"></i>
-        </div>
+<header class="rank-hero">
+    <div>
+        <h1 class="rank-hero-title">Ranking del grupo</h1>
+        <p class="rank-hero-lead">Rangos reales de Riot, el desafío Nuzlocke y quién está jugando ahora. Se actualiza solo cada 30 segundos.</p>
     </div>
+    <div class="rank-stats" aria-live="polite">
+        <div class="rank-stat"><span class="rank-stat-value" data-stat="players">–</span><span class="rank-stat-label">Invocadores</span></div>
+        <div class="rank-stat rank-stat-live"><span class="rank-stat-value" data-stat="live">–</span><span class="rank-stat-label">En partida</span></div>
+        <div class="rank-stat"><span class="rank-stat-value" data-stat="alive">–</span><span class="rank-stat-label">Nuzlockes vivos</span></div>
+    </div>
+</header>
+<section class="ranking-container">
+    <div class="rank-toolbar">
+        <div class="seg-tabs" role="tablist" aria-label="Tipo de ranking">
+            {% for key, label, icon in [('NUZLOL', 'Nuzlol', 'fa-dice'), ('SOLO', 'Solo/Duo', 'fa-user'), ('FLEX', 'Flex', 'fa-users')] %}
+            <button class="rank-tab-btn {{ 'active' if key == start_tab }}" data-tab="{{ key }}" role="tab"
+                    aria-selected="{{ 'true' if key == start_tab else 'false' }}" {% if key != start_tab %}tabindex="-1"{% endif %}>
+                <i class="fa-solid {{ icon }}" aria-hidden="true"></i>{{ label }}</button>
+            {% endfor %}
+            <span class="seg-thumb" aria-hidden="true"></span>
+        </div>
+        <label class="rank-filter">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" placeholder="Filtrar por nombre" id="table-filter" aria-label="Filtrar jugadores por nombre" autocomplete="off" spellcheck="false">
+            <span class="rank-filter-count" id="filter-count" aria-live="polite"></span>
+        </label>
+    </div>
+
+    <ol class="podium" id="podium" aria-label="Podio"></ol>
 
     <div class="table-scroll-wrapper">
         <table class="ranking-table">
@@ -33,16 +50,61 @@
 {% block scripts %}
 <script>
     let globalData = [];
-    let currentTab = 'NUZLOL';
+    let currentTab = {{ start_tab | tojson }};
     const REFRESH_MS = 30000;
 
     document.querySelectorAll('.rank-tab-btn').forEach(btn => btn.addEventListener('click', () => {
         currentTab = btn.dataset.tab;
-        document.querySelectorAll('.rank-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
-        renderTable();
+        document.querySelectorAll('.rank-tab-btn').forEach(b => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn);
+        });
+        placeThumb();
+        renderTable(true);
     }));
-    document.getElementById('table-filter').addEventListener('input', renderTable);
 
+    // The gold thumb slides under the active tab.
+    function placeThumb(instant) {
+        const active = document.querySelector('.rank-tab-btn.active');
+        const thumb = document.querySelector('.seg-thumb');
+        if (!active || !thumb) return;
+        if (instant) thumb.style.transition = 'none';
+        thumb.style.width = active.offsetWidth + 'px';
+        thumb.style.transform = `translateX(${active.offsetLeft}px)`;
+        if (instant) requestAnimationFrame(() => { thumb.style.transition = ''; });
+    }
+    placeThumb(true);
+    window.addEventListener('resize', () => placeThumb(true));
+    document.fonts && document.fonts.ready.then(() => placeThumb(true));
+    document.getElementById('table-filter').addEventListener('input', () => renderTable());
+
+    // Tabs: one tab stop, arrow keys move between them.
+    (function () {
+        const tabs = [...document.querySelectorAll('.rank-tab-btn')];
+        const sync = () => tabs.forEach(t => t.tabIndex = t.classList.contains('active') ? 0 : -1);
+        sync();
+        tabs.forEach((t, i) => {
+            t.addEventListener('click', sync);
+            t.addEventListener('keydown', e => {
+                const step = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+                if (!step) return;
+                e.preventDefault();
+                const next = tabs[(i + step + tabs.length) % tabs.length];
+                next.focus(); next.click();
+            });
+        });
+    })();
+
+    // Drop the "scrolls sideways" fade once the table is scrolled to its end.
+    (function () {
+        const wrap = document.querySelector('.table-scroll-wrapper');
+        const sync = () => wrap.classList.toggle('is-end', wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 2);
+        wrap.addEventListener('scroll', sync, {passive: true});
+        window.addEventListener('resize', sync);
+        new MutationObserver(sync).observe(document.getElementById('ranking-body'), {childList: true});
+    })();
+
+    let firstLoad = true;
     async function fetchData() {
         if (document.hidden) return;
         try {
@@ -50,7 +112,9 @@
             if (!response.ok) return;
             globalData = await response.json();
             document.getElementById('loading').style.display = 'none';
-            renderTable();
+            renderTable(firstLoad);
+            renderStats(firstLoad);
+            firstLoad = false;
         } catch (err) { console.error(err); }
     }
     fetchData();
@@ -71,10 +135,25 @@
             : `${esc(tier)} <span class="muted">${esc(rank)}</span>`;
     }
 
+    function aliveCell(n) {
+        const total = n.team.length;
+        if (!total) return '<span class="muted">—</span>';
+        return `<span class="alive-cell"><strong>${n.alive}</strong><span class="muted">/${total}</span>
+            <span class="alive-pips" aria-hidden="true">${n.team.map(c => `<i class="${c.is_alive ? 'on' : ''}"></i>`).join('')}</span></span>`;
+    }
+    function kdaCell(n) {
+        if (n.kda == null) return '<span class="muted">—</span>';
+        const tone = n.kda >= 4 ? 'kda-great' : n.kda >= 2.5 ? 'kda-good' : n.kda < 1.5 ? 'kda-bad' : '';
+        return `<span class="kda-cell"><strong class="${tone}">${n.kda.toFixed(2)}</strong><span class="muted small">${esc(n.kda_line)}</span></span>`;
+    }
     const VIEWS = {
         NUZLOL: {
-            head: ['#', 'Jugador', 'Equipo', 'Línea', 'MVP / Wins', 'Estado'],
-            sort: (a, b) => b.score - a.score,
+            head: ['#', 'Jugador', 'Equipo', 'Victorias', 'Vivos', 'KDA', 'Estado'],
+            // Wins decide; a tie in wins goes to alive champions; a tie there goes to KDA.
+            sort: (a, b) => {
+                const A = a.nuzlocke, B = b.nuzlocke;
+                return (B.wins - A.wins) || (B.alive - A.alive) || ((B.kda ?? -1) - (A.kda ?? -1));
+            },
             row: (j, i) => {
                 const nuz = j.nuzlocke;
                 const team = nuz.team.length
@@ -87,11 +166,9 @@
                 return `<tr class="ranking-row">
                     <td class="cell-pos">${i + 1}</td>${playerCell(j)}
                     <td class="cell-center">${team}</td>
-                    <td class="cell-center">${nuz.lane_img ? `<img src="${esc(nuz.lane_img)}" class="lane-icon" alt="">` : '-'}</td>
-                    <td class="cell-center"><div class="mvp-cell">
-                        ${nuz.mvp_img ? `<img src="${esc(nuz.mvp_img)}" class="mvp-img" alt="${esc(nuz.mvp_name)}">` : ''}
-                        <span><span class="wins-text">${nuz.wins} W</span><span class="muted small">Totales</span></span>
-                    </div></td>
+                    <td class="cell-center is-sorted"><span class="wins-text">${nuz.wins}</span></td>
+                    <td class="cell-center">${aliveCell(nuz)}</td>
+                    <td class="cell-center">${kdaCell(nuz)}</td>
                     <td class="cell-center"><span class="${statusClass}">${esc(nuz.status)}</span></td>
                 </tr>`;
             }
@@ -124,15 +201,107 @@
         }
     };
 
-    function renderTable() {
+    /** Header numbers; on the first load they count up from zero. */
+    function renderStats(animate) {
+        const values = {
+            players: globalData.length,
+            live: globalData.filter(p => p.is_live).length,
+            alive: globalData.filter(p => p.nuzlocke && p.nuzlocke.status === 'VIVO').length,
+        };
+        const still = !animate || matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('motion-off');
+        Object.entries(values).forEach(([key, value]) => {
+            const el = document.querySelector(`[data-stat="${key}"]`);
+            if (still || value === 0) { el.textContent = value; return; }
+            const start = performance.now(), dur = 700;
+            const tick = now => {
+                const t = Math.min(1, (now - start) / dur);
+                el.textContent = Math.round(value * (1 - Math.pow(1 - t, 3)));
+                if (t < 1) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        });
+    }
+
+    const CREST = t => `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/${String(t || 'unranked').toLowerCase()}.svg`;
+    const tierName = t => t ? t.charAt(0) + t.slice(1).toLowerCase() : '';
+
+    /** What each podium card shows for the current tab: a headline, a sub line and an optional extra strip. */
+    function podiumFacts(j) {
+        if (currentTab === 'NUZLOL') {
+            const n = j.nuzlocke;
+            const alive = n.status === 'VIVO';
+            const kda = n.kda == null ? '—' : n.kda.toFixed(2);
+            const vivos = n.team.length ? `${n.alive}/${n.team.length}` : '—';
+            const status = `<span class="${alive ? 'status-alive-text' : 'status-dead-text'}">${esc(n.status)}</span>`;
+            return {
+                main: `${n.wins} <small>victorias</small>`,
+                sub: `${vivos} vivos · ${kda} KDA · ${status}`,
+                extra: n.team.length ? `<div class="podium-team">${n.team.map(c =>
+                    `<img src="${esc(c.img)}" class="${c.is_alive ? '' : 'dead'}" alt="${esc(c.name)}" title="${esc(c.name)}">`).join('')}</div>` : '',
+            };
+        }
+        const tier = currentTab === 'SOLO' ? j.tier : j.flex_tier;
+        const rank = currentTab === 'SOLO' ? j.rank : j.flex_rank;
+        const lp = currentTab === 'SOLO' ? j.lp : j.flex_lp;
+        if (tier === 'UNRANKED') return {main: '<small>Sin rango</small>', sub: '', crest: CREST('unranked')};
+        return {
+            main: `${tierName(tier)} ${esc(rank)}`,
+            sub: `${lp} LP${currentTab === 'SOLO' ? ` · <span class="${j.winrate >= 50 ? 'win-text' : 'loss-text'}">${j.winrate}% WR</span>` : ''}`,
+            crest: CREST(tier),
+        };
+    }
+
+    function renderPodium(top) {
+        const el = document.getElementById('podium');
+        if (!top.length) { el.innerHTML = ''; el.hidden = true; return; }
+        el.hidden = false;
+        const medal = ['gold', 'silver', 'bronze'];
+        el.innerHTML = top.map((j, i) => {
+            const f = podiumFacts(j);
+            return `<li class="podium-card is-${medal[i]}" style="--d:${[1, 0, 2][i]}">
+                <a href="${esc(j.url)}" class="podium-link" aria-label="Puesto ${i + 1}: ${esc(j.name)}">
+                    <span class="podium-place">${i + 1}</span>
+                    <span class="podium-avatar"><img src="${esc(j.icon)}" alt="">${j.is_live ? '<span class="live-dot" title="En partida"></span>' : ''}</span>
+                    <span class="podium-name">${esc(j.name)} <span class="player-tag">#${esc(j.tag)}</span></span>
+                    <span class="podium-main">${f.crest ? `<img class="podium-crest" src="${esc(f.crest)}" alt="">` : ''}${f.main}</span>
+                    ${f.sub ? `<span class="podium-sub">${f.sub}</span>` : ''}
+                    ${f.extra || ''}
+                </a>
+                <span class="podium-base" aria-hidden="true"></span>
+            </li>`;
+        }).join('');
+    }
+
+    /** deal=true plays the row entrance (first load and tab change, never on the 30 s refresh). */
+    function renderTable(deal = false) {
         const view = VIEWS[currentTab];
         const filter = document.getElementById('table-filter').value.trim().toLowerCase();
-        const rows = globalData.filter(p => p.name.toLowerCase().includes(filter)).sort(view.sort);
+        const sorted = [...globalData].sort(view.sort);
+        const matches = sorted.filter(p => p.name.toLowerCase().includes(filter));
+        // Unfiltered, the top three stand on the podium and the table continues from 4th.
+        const usePodium = !filter && sorted.length >= 3;
+        renderPodium(usePodium ? sorted.slice(0, 3) : []);
+        const rows = usePodium ? sorted.slice(3) : matches;
+        const offset = usePodium ? 3 : 0;
+        document.getElementById('filter-count').textContent = filter
+            ? `${matches.length} de ${sorted.length}` : `${sorted.length} jugadores`;
+        document.querySelector('.table-scroll-wrapper').hidden = usePodium && !rows.length;
+        document.getElementById('ranking-head').closest('table').dataset.view = currentTab;
         document.getElementById('ranking-head').innerHTML =
             `<tr>${view.head.map((h, i) => `<th class="${i === 1 ? 'th-left' : ''}">${h}</th>`).join('')}</tr>`;
         document.getElementById('ranking-body').innerHTML = rows.length
-            ? rows.map(view.row).join('')
+            ? rows.map((j, i) => view.row(j, i + offset)).join('')
             : `<tr><td colspan="${view.head.length}" class="empty-row">No hay jugadores para mostrar.</td></tr>`;
+        const body = document.getElementById('ranking-body');
+        body.classList.remove('is-dealing');
+        const podium = document.getElementById('podium');
+        podium.classList.remove('is-dealing');
+        if (deal) {
+            body.querySelectorAll('.ranking-row').forEach((tr, i) => tr.style.setProperty('--i', i + (usePodium ? 3 : 0)));
+            void body.offsetWidth;  // restart the animation
+            body.classList.add('is-dealing');
+            podium.classList.add('is-dealing');
+        }
     }
 </script>
 {% endblock %}

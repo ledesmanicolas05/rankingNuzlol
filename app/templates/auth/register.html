@@ -1,43 +1,26 @@
-{% extends "base.html" %}
+{% extends "auth/_gate.html" %}
+{% from "auth/_fields.html" import riot_id, password %}
 
-{% block content %}
-{% include "auth/_form_errors.html" %}
-<div class="auth-container">
-    <div class="auth-box">
-        <h2>Registro de Invocador</h2>
-        <form action="" method="post">
-            {{ form.hidden_tag() }}
-            
-            <div class="form-row">
-                <div class="form-group form-grow-2">
-                    {{ form.riot_name.label(class="form-label") }}
-                    {{ form.riot_name(class="form-input", placeholder="Riot ID") }}
-                </div>
-                <div class="form-group form-grow-1">
-                    {{ form.riot_tag.label(class="form-label") }}
-                    {{ form.riot_tag(class="form-input", placeholder="#Tag") }}
-                </div>
-            </div>
+{% block claim %}Súmate al ranking del grupo.{% endblock %}
+{% block heading %}Crear cuenta{% endblock %}
+{% block lead %}Usa tu Riot ID real: lo verificamos con Riot y traemos tu rango y tus partidas.{% endblock %}
 
-            <div class="form-group">
-                {{ form.password.label(class="form-label") }}
-                {{ form.password(class="form-input", autocomplete="new-password") }}
-            </div>
+{% block form %}
+<form class="gate-form" action="" method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ riot_id(form) }}
+    {{ password(form.password, 'new-password', meter=True) }}
 
-            <div class="form-group">
-                {{ form.confirm_password.label(class="form-label") }}
-                {{ form.confirm_password(class="form-input", autocomplete="new-password") }}
-            </div>
+    {{ password(form.confirm_password, 'new-password', confirm_of=form.password.id, label='Repetir contraseña') }}
 
-            <p class="form-hint">¿Quieres jugar el Reto-Q? Después de registrarte entra a la sección <strong>Reto-Q</strong> y únete al lobby.</p>
+    <p class="gate-note"><i class="fa-solid fa-skull" aria-hidden="true"></i>
+        <span>¿Quieres jugar el Reto-Q? Después de registrarte entra a <strong>Reto-Q</strong> y únete al lobby.</span></p>
 
-            <div class="form-actions">
-                {{ form.submit(class="btn-submit") }}
-            </div>
-        </form>
-        <div class="auth-footer">
-            ¿Ya tienes cuenta? <a href="{{ url_for('auth.login') }}">Ingresa aquí</a>
-        </div>
-    </div>
-</div>
+    <button type="submit" class="gate-submit" data-idle="Crear cuenta" data-busy="Verificando con Riot…">
+        <span class="gate-submit-label">Crear cuenta</span>
+        <i class="fa-solid fa-arrow-right gate-submit-icon" aria-hidden="true"></i>
+    </button>
+</form>
 {% endblock %}
+
+{% block switch %}¿Ya tienes cuenta? <a href="{{ url_for('auth.login') }}">Inicia sesión</a>{% endblock %}

@@ -178,7 +178,8 @@ def judge_due_weeks(sync_user):
     season = open_season()
     if not season or season.status != 'active':
         return
-    due = current_week_index(season)
+    # Two hours of grace: a game started just before the deadline needs time to reach match-v5.
+    due = current_week_index(season, utcnow() - timedelta(hours=2))
     while season.weeks_judged < due:
         alive = [e for e in season.entries if not e.is_banned]
         if not all(sync_user(e.user) for e in alive):

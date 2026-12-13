@@ -16,3 +16,5 @@ instance/
 
 # VS Code settings
 .vscode/
+# Local demo account (dev only)
+DEMO_ACCOUNT.txt

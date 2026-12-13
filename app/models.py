@@ -44,6 +44,8 @@ class User(UserMixin, db.Model):
 
     profile_bg = db.Column(db.String(100), default='default.png')
     profile_border = db.Column(db.String(100), default='none')
+    # Personal settings (motto, favourite champion, motion, ranking tab, glow): see app/prefs.py.
+    prefs_json = db.Column(db.Text, default='{}', server_default='{}', nullable=False)
 
     solo_stats = db.relationship('SoloStats', backref='user', uselist=False, cascade='all, delete-orphan')
     profile_cache = db.relationship('ProfileCache', backref='user', uselist=False, cascade='all, delete-orphan')
@@ -57,6 +59,11 @@ class User(UserMixin, db.Model):
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+    @property
+    def prefs(self):
+        from app.prefs import load_prefs
+        return load_prefs(self.prefs_json)
 
     @property
     def riot_id(self):
@@ -151,6 +158,8 @@ class NuzlockeRun(db.Model):
 
     reward_division = db.Column(db.Boolean, default=False, nullable=False)
     reward_tier = db.Column(db.Boolean, default=False, nullable=False)
+    # Champion the roulette landed on, kept on the server so it cannot be re-spun until accepted.
+    roulette_pending = db.Column(db.String(30))
 
     champions = db.relationship('NuzlockeChampion', backref='run', lazy='dynamic', cascade='all, delete-orphan',
                                 order_by='NuzlockeChampion.position_slot')

@@ -1,226 +1,332 @@
 {% extends "base.html" %}
+{% from "partials/cosmetics.html" import bg_preview, frame_preview %}
 
-{% block title %}Ajustes - LoL Nuzlocke{% endblock %}
+{% block title %}Configuración · rankingNuzlol{% endblock %}
 
 {% block content %}
-<div id="confirm-modal" class="modal-overlay" style="display: none; z-index: 30000;">
-    <div class="modal-lol-container pulse-border" style="width: min(400px, 95vw); min-height: auto;">
-        <div class="modal-header"><h4 id="confirm-title" style="margin:0; color:#c8aa6e; letter-spacing: 2px;">CONFIRMACIÓN</h4></div>
-        <div class="confirm-content">
-            <p id="confirm-message" style="color: #f0e6d2; font-size: 1.1em; padding: 20px 0; text-align: center;">¿Estás seguro?</p>
-            <div class="confirm-btns" style="display: flex; justify-content: center; gap: 15px; padding-bottom: 20px;">
-                <button id="btn-confirm-yes" class="btn-lol-confirm">ACEPTAR</button>
-                <button id="btn-confirm-no" class="btn-lol-cancel" onclick="closeConfirm()">CANCELAR</button>
-            </div>
+{% set my_icon_src = my_icon or default_icon %}
+<div class="cfg">
+    <header class="cfg-head">
+        <div>
+            <h1 class="cfg-title">Configuración</h1>
+            <p class="cfg-lead">Tu perfil, tus preferencias y tu cuenta de {{ player.riot_name }}#{{ player.riot_tag }}.</p>
         </div>
-    </div>
-</div>
+        <a class="btn-hextech" href="{{ url_for('main.summoner_profile', name=player.riot_name, tag=player.riot_tag) }}">
+            <i class="fa-solid fa-user" aria-hidden="true"></i> Ver mi perfil
+        </a>
+    </header>
 
-<div class="settings-wrapper fade-in">
-    <div class="settings-sidebar">
-        <div id="side-seguridad" class="sidebar-item active" onclick="showSection('seguridad')">SEGURIDAD</div>
-        <div id="side-cuenta" class="sidebar-item" onclick="showSection('cuenta')">CUENTA</div>
-    </div>
+    <div class="cfg-layout">
+        <nav class="cfg-nav" role="tablist" aria-label="Secciones de configuración" aria-orientation="vertical">
+            <button class="cfg-tab is-active" role="tab" aria-selected="true" aria-controls="cfg-look" id="tab-look" data-cfg-tab>
+                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Apariencia</button>
+            <button class="cfg-tab" role="tab" aria-selected="false" aria-controls="cfg-prefs" id="tab-prefs" tabindex="-1" data-cfg-tab>
+                <i class="fa-solid fa-sliders" aria-hidden="true"></i>Preferencias</button>
+            <button class="cfg-tab" role="tab" aria-selected="false" aria-controls="cfg-security" id="tab-security" tabindex="-1" data-cfg-tab>
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Seguridad</button>
+            <button class="cfg-tab" role="tab" aria-selected="false" aria-controls="cfg-nuzlocke" id="tab-nuzlocke" tabindex="-1" data-cfg-tab>
+                <i class="fa-solid fa-dice" aria-hidden="true"></i>Nuzlocke</button>
+        </nav>
 
-    <div class="settings-main">
-        <div class="settings-header">
-            <span class="breadcrumb-lol">AJUSTES / CONFIGURACIÓN</span>
-            <h1 id="main-title" class="page-title-lol" style="font-size: 2.5rem; margin: 0;">Seguridad</h1>
-        </div>
-
-        <div id="section-seguridad" class="tab-content">
-            
-            <div class="section-block block-appear" style="--order: 1">
-                <div class="block-header" style="padding: 30px 40px 10px;">
-                    <h2 class="block-title">Seguridad de la Cuenta</h2>
-                    <p class="block-subtitle">Gestiona tu contraseña y protección de acceso.</p>
-                </div>
-                <div class="setting-row">
-                    <div class="input-group">
-                        <span class="label-tag">Contraseña</span>
-                        <span class="current-value">••••••••••••</span>
+        <div class="cfg-panels">
+            {# ---------------- Apariencia ---------------- #}
+            <section class="cfg-panel" id="cfg-look" role="tabpanel" aria-labelledby="tab-look">
+                <div class="cfg-card">
+                    <div class="cfg-card-head">
+                        <h2>Fondo del perfil</h2>
+                        <a class="cfg-link" href="{{ url_for('main.shop') }}">Conseguir más en la tienda <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
                     </div>
-                    <button class="btn-hextech" onclick="toggleEdit('password-form')">CAMBIAR</button>
+                    <div class="pick-grid pick-bg" role="radiogroup" aria-label="Fondo del perfil">
+                        {% set options = [{'name': 'Clásico', 'image_url': 'default.png'}] + (player.owned_items | selectattr('type', 'equalto', 'background') | list) %}
+                        {% for item in options %}
+                        <button type="button" class="pick {{ 'is-active' if (player.profile_bg or 'default.png') == item.image_url }}"
+                                role="radio" aria-checked="{{ 'true' if (player.profile_bg or 'default.png') == item.image_url else 'false' }}"
+                                data-pick="bg" data-value="{{ item.image_url }}">
+                            <span class="pick-media">{{ bg_preview(item.image_url, item.name) }}</span>
+                            <span class="pick-name">{{ item.name }}{% if item.image_url.startswith('fx:') %} <i class="fa-solid fa-wave-square" title="Animado" aria-label="animado"></i>{% endif %}</span>
+                        </button>
+                        {% endfor %}
+                    </div>
                 </div>
-                <form id="password-form" class="password-form-collapsible" action="{{ url_for('main.change_password') }}" method="POST">
-                    {{ password_form.hidden_tag() }}
-                    <div class="form-inner">
-                        <div class="password-grid">
-                            <div class="input-container-lol">
-                                <label class="label-tag">NUEVA CONTRASEÑA</label>
-                                <input type="password" name="new_password" required minlength="6" placeholder="Mínimo 6 caracteres" class="lol-input" autocomplete="new-password">
-                            </div>
-                            <div class="input-container-lol">
-                                <label class="label-tag">CONFIRMAR CONTRASEÑA</label>
-                                <input type="password" name="confirm_password" required minlength="6" placeholder="Repite la contraseña" class="lol-input" autocomplete="new-password">
-                            </div>
+
+                <div class="cfg-card">
+                    <div class="cfg-card-head"><h2>Marco del ícono</h2></div>
+                    <div class="pick-grid pick-frame" role="radiogroup" aria-label="Marco del ícono">
+                        {% set options = [{'name': 'Sin marco', 'image_url': 'none'}] + (player.owned_items | selectattr('type', 'equalto', 'border') | list) %}
+                        {% for item in options %}
+                        <button type="button" class="pick {{ 'is-active' if (player.profile_border or 'none') == item.image_url }}"
+                                role="radio" aria-checked="{{ 'true' if (player.profile_border or 'none') == item.image_url else 'false' }}"
+                                data-pick="border" data-value="{{ item.image_url }}">
+                            <span class="pick-media pick-media-frame">{{ frame_preview(item.image_url, my_icon_src) }}</span>
+                            <span class="pick-name">{{ item.name }}</span>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="cfg-card">
+                    <div class="cfg-card-head"><h2>Brillo del perfil</h2></div>
+                    <p class="cfg-help">El tono del resplandor alrededor de tu ícono y tu nombre.</p>
+                    <div class="glow-row" role="radiogroup" aria-label="Brillo del perfil">
+                        {% for key, glow in glows.items() %}
+                        <button type="button" class="glow-opt {{ 'is-active' if prefs.glow == key }}" role="radio"
+                                aria-checked="{{ 'true' if prefs.glow == key else 'false' }}" data-glow="{{ key }}"
+                                style="--swatch: {{ glow.color }}">
+                            <span class="glow-swatch" aria-hidden="true"></span>{{ glow.label }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="cfg-savebar">
+                    <span class="cfg-dirty" data-dirty-note hidden>Tienes cambios sin guardar.</span>
+                    <button type="button" class="btn-hextech btn-solid" data-save-look>Guardar apariencia</button>
+                </div>
+            </section>
+
+            {# ---------------- Preferencias ---------------- #}
+            <section class="cfg-panel" id="cfg-prefs" role="tabpanel" aria-labelledby="tab-prefs" hidden>
+                <form class="cfg-card" id="prefs-form" novalidate>
+                    <div class="cfg-card-head"><h2>Tu perfil</h2></div>
+
+                    <div class="cfg-field">
+                        <label for="pref-motto">Lema</label>
+                        <input class="cfg-input" id="pref-motto" name="motto" maxlength="{{ motto_max }}"
+                               value="{{ prefs.motto }}" placeholder="Ej: Si no es Nuzlocke, no es League." autocomplete="off">
+                        <p class="cfg-help"><span data-count>{{ prefs.motto | length }}</span>/{{ motto_max }} · Aparece debajo de tu nombre.</p>
+                    </div>
+
+                    <div class="cfg-field">
+                        <label for="pref-champ">Campeón favorito</label>
+                        <div class="champ-input">
+                            <img src="{{ fav_img or default_icon }}" alt="" data-champ-preview {% if not prefs.fav_champ %}hidden{% endif %}>
+                            <input class="cfg-input" id="pref-champ" name="fav_champ" list="champ-list" value="{{ prefs.fav_champ }}"
+                                   placeholder="Escribe para buscar…" autocomplete="off" spellcheck="false">
                         </div>
-                        <div class="form-actions-row" style="margin-top: 20px;">
-                            <button type="submit" class="btn-lol-confirm">GUARDAR CAMBIOS</button>
-                            <button type="button" class="btn-lol-cancel" onclick="toggleEdit('password-form')">CANCELAR</button>
+                        <datalist id="champ-list">{% for c in champ_ids %}<option value="{{ c }}">{% endfor %}</datalist>
+                        <p class="cfg-help">Se muestra en tu perfil, junto a tu nivel. Déjalo vacío para no mostrar ninguno.</p>
+                    </div>
+
+                    <div class="cfg-card-head cfg-sub"><h2>Navegación</h2></div>
+
+                    <fieldset class="cfg-field">
+                        <legend>Pestaña inicial del ranking</legend>
+                        <div class="seg" role="radiogroup">
+                            {% for key, label in [('NUZLOL', 'Nuzlol'), ('SOLO', 'Solo/Duo'), ('FLEX', 'Flex')] %}
+                            <label class="seg-opt">
+                                <input type="radio" name="rank_tab" value="{{ key }}" {{ 'checked' if prefs.rank_tab == key }}>
+                                <span>{{ label }}</span>
+                            </label>
+                            {% endfor %}
                         </div>
+                    </fieldset>
+
+                    <div class="cfg-field cfg-switch-row">
+                        <div>
+                            <label for="pref-motion">Animaciones y fondos en movimiento</label>
+                            <p class="cfg-help">Apágalo si tu PC va lenta: los fondos y marcos quedan quietos.</p>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="pref-motion" name="motion" {{ 'checked' if prefs.motion }} role="switch">
+                            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                        </label>
+                    </div>
+
+                    <div class="cfg-savebar">
+                        <button type="submit" class="btn-hextech btn-solid">Guardar preferencias</button>
                     </div>
                 </form>
-            </div>
+            </section>
 
-            {% if active_run %}
-                
-                <div class="section-block block-appear" style="--order: 2">
-                    <div class="block-header" style="padding: 30px 40px 10px;">
-                        <h2 class="block-title">Estado del Radar</h2>
-                        <p class="block-subtitle">Pausa el registro de partidas si quieres jugar Flex sin afectar tu Nuzlocke.</p>
+            {# ---------------- Seguridad ---------------- #}
+            <section class="cfg-panel" id="cfg-security" role="tabpanel" aria-labelledby="tab-security" hidden>
+                <form class="cfg-card" action="{{ url_for('main.change_password') }}" method="POST">
+                    {{ password_form.hidden_tag() }}
+                    <input type="text" autocomplete="username" value="{{ player.riot_name }}#{{ player.riot_tag }}" hidden readonly>
+                    <div class="cfg-card-head"><h2>Cambiar contraseña</h2></div>
+                    <div class="cfg-grid-2">
+                        <div class="cfg-field">
+                            <label for="new_password">Nueva contraseña</label>
+                            <input class="cfg-input" type="password" id="new_password" name="new_password" required minlength="6"
+                                   autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+                        </div>
+                        <div class="cfg-field">
+                            <label for="confirm_password">Repetir contraseña</label>
+                            <input class="cfg-input" type="password" id="confirm_password" name="confirm_password" required minlength="6"
+                                   autocomplete="new-password">
+                        </div>
                     </div>
-                    <div class="setting-row no-border">
-                        <div class="input-group">
-                            <span class="label-tag">SINCRONIZACIÓN</span>
-                            <span class="current-value">{{ '⏸️ PAUSADO' if active_run.is_paused else '▶️ REGISTRANDO' }}</span>
+                    <div class="cfg-savebar">
+                        <button type="submit" class="btn-hextech btn-solid">Actualizar contraseña</button>
+                    </div>
+                </form>
+            </section>
+
+            {# ---------------- Nuzlocke ---------------- #}
+            <section class="cfg-panel" id="cfg-nuzlocke" role="tabpanel" aria-labelledby="tab-nuzlocke" hidden>
+                {% if active_run %}
+                <div class="cfg-card">
+                    <div class="cfg-card-head"><h2>Radar de partidas</h2></div>
+                    <div class="cfg-switch-row">
+                        <div>
+                            <p class="cfg-state {{ 'is-paused' if active_run.is_paused else 'is-on' }}">
+                                <i class="fa-solid {{ 'fa-pause' if active_run.is_paused else 'fa-satellite-dish' }}" aria-hidden="true"></i>
+                                {{ 'En pausa: tus partidas Flex y Ranked 5s no cuentan.' if active_run.is_paused else 'Registrando tus partidas Flex y Ranked 5s.' }}
+                            </p>
+                            <p class="cfg-help">Pausa el radar si quieres jugar Flex o Ranked 5s sin afectar tu Nuzlocke de {{ active_run.lane | title }}.</p>
                         </div>
                         <form action="{{ url_for('nuzlocke.toggle_pause') }}" method="POST">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn-hextech">{{ 'REANUDAR RADAR' if active_run.is_paused else 'PAUSAR NUZLOL' }}</button>
+                            <button type="submit" class="btn-hextech">{{ 'Reanudar radar' if active_run.is_paused else 'Pausar radar' }}</button>
                         </form>
                     </div>
                 </div>
 
-                <div class="section-block danger-zone-glow block-appear" style="--order: 3">
-                    <div class="setting-row no-border">
-                        <div class="input-group">
-                            <span class="label-tag danger-text">ZONA DE ALTO RIESGO</span>
-                            <h2 class="block-title danger-text" style="margin: 5px 0;">REINICIAR TODO EL PROGRESO</h2>
-                            <p class="block-subtitle">Esta acción eliminará tus campeones y todo el historial actual de este Nuzlocke.</p>
-                        </div>
-                        <button class="btn-danger-lol" onclick="confirmDeleteNuzlocke()">BORRAR NUZLOCKE</button>
-                    </div>
-                    <div class="danger-bar"></div>
-                </div>
-
-            {% else %}
-                <div class="section-block block-appear" style="--order: 2; opacity: 0.6;">
-                    <div class="setting-row no-border" style="justify-content: center; padding: 50px;">
-                        <p class="block-subtitle">No tienes un desafío Nuzlocke activo en este momento.</p>
+                <div class="cfg-card cfg-danger">
+                    <div class="cfg-card-head"><h2>Reiniciar el Nuzlocke</h2></div>
+                    <div class="cfg-switch-row">
+                        <p class="cfg-help">Elimina tus campeones y el historial de este Nuzlocke. No se puede deshacer.</p>
+                        <button type="button" class="btn-danger-lol" data-reset-run>Borrar Nuzlocke</button>
                     </div>
                 </div>
-            {% endif %}
-
-        </div>
-
-        <div id="section-cuenta" class="tab-content" style="display: none;">
-            <div class="section-block block-appear">
-                <div class="block-header" style="padding: 30px 40px 10px;">
-                    <h2 class="block-title">Personalización de Perfil</h2>
-                    <p class="block-subtitle">Selecciona los cosméticos para tu perfil de invocador.</p>
+                {% else %}
+                <div class="cfg-card cfg-empty">
+                    <i class="fa-solid fa-dice" aria-hidden="true"></i>
+                    <p>No tienes un desafío Nuzlocke activo. Empieza uno desde tu perfil.</p>
                 </div>
-
-                <div class="custom-group" style="margin-top: 30px;">
-                    <h3 class="label-tag" style="margin-left: 40px;">MIS FONDOS DESBLOQUEADOS</h3>
-                    <div class="cosmetic-grid">
-                        
-                        <div class="cosmetic-item bg-opt {{ 'active' if player.profile_bg == 'default.png' }}" 
-                             onclick="selectItem('bg', 'default.png', this)">
-                            <img src="{{ url_for('static', filename='img/bgs/default.png') }}" alt="Default">
-                            <span>Clásico</span>
-                        </div>
-                    
-                        {% for item in player.owned_items if item.type == 'background' %}
-                        <div class="cosmetic-item bg-opt {{ 'active' if player.profile_bg == item.image_url }}" 
-                             onclick="selectItem('bg', {{ item.image_url|tojson|forceescape }}, this)">
-                            <img src="{{ url_for('static', filename='img/bgs/' ~ item.image_url) }}" alt="{{ item.name }}">
-                            <span>{{ item.name }}</span>
-                        </div>
-                        {% endfor %}
-                        
-                    </div>
-                </div>
-
-                <div class="custom-group" style="margin-top: 30px;">
-                    <h3 class="label-tag" style="margin-left: 40px;">MARCOS DESBLOQUEADOS</h3>
-                    <div class="cosmetic-grid border-grid">
-
-                        <div class="cosmetic-item border-opt {{ 'active' if player.profile_border == 'none' }}" 
-                             onclick="selectItem('border', 'none', this)">
-                            <div class="border-empty">NONE</div>
-                            <span>Sin Marco</span>
-                        </div>
-                    
-                        {% for item in player.owned_items if item.type == 'border' %}
-                        <div class="cosmetic-item border-opt {{ 'active' if player.profile_border == item.image_url }}" 
-                             onclick="selectItem('border', {{ item.image_url|tojson|forceescape }}, this)">
-                            <img src="{{ url_for('static', filename='img/borders/' ~ item.image_url) }}" alt="{{ item.name }}">
-                            <span>{{ item.name }}</span>
-                        </div>
-                        {% endfor %}
-                    
-                    </div>
-                </div>
-
-                <div class="form-actions-row" style="padding: 40px;">
-                    <button class="btn-lol-confirm" onclick="saveCustomization()">GUARDAR CAMBIOS</button>
-                </div>
-            </div>
+                {% endif %}
+            </section>
         </div>
     </div>
 </div>
 
+<dialog class="shop-dialog cfg-confirm" id="reset-dialog">
+    <form method="dialog" class="shop-dialog-body">
+        <h3>¿Borrar tu Nuzlocke?</h3>
+        <p class="cfg-help">Perderás tus campeones y todo el historial actual.</p>
+        <div class="shop-dialog-actions">
+            <button class="shop-btn btn-ghost" value="cancel">Cancelar</button>
+            <button class="shop-btn btn-danger" value="ok">Sí, borrar</button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
 <script>
-    // Configuración inicial de selección
-    let selectedSettings = {
-        bg: {{ (player.profile_bg or 'default.png')|tojson }},
-        border: {{ (player.profile_border or 'none')|tojson }}
+(function () {
+    // Tabs (arrow keys move, one tab stop). The open tab survives a reload via the hash.
+    const tabs = [...document.querySelectorAll('[data-cfg-tab]')];
+    function open(tab, focus) {
+        tabs.forEach(t => {
+            const on = t === tab;
+            t.classList.toggle('is-active', on);
+            t.setAttribute('aria-selected', on);
+            t.tabIndex = on ? 0 : -1;
+            document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        });
+        if (focus) tab.focus();
+        history.replaceState(null, '', '#' + tab.getAttribute('aria-controls').slice(4));
+    }
+    tabs.forEach((t, i) => {
+        t.addEventListener('click', () => open(t));
+        t.addEventListener('keydown', e => {
+            const step = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1}[e.key];
+            if (step) { e.preventDefault(); open(tabs[(i + step + tabs.length) % tabs.length], true); }
+        });
+    });
+    const fromHash = tabs.find(t => t.getAttribute('aria-controls') === 'cfg-' + location.hash.slice(1));
+    if (fromHash) open(fromHash);
+
+    // Appearance: pick background / frame / glow, then save once.
+    const look = {
+        bg: {{ (player.profile_bg or 'default.png') | tojson }},
+        border: {{ (player.profile_border or 'none') | tojson }},
+        glow: {{ prefs.glow | tojson }}
     };
-    
-    function showSection(name) {
-        // Actualizar Sidebar
-        document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
-        document.getElementById('side-' + name).classList.add('active');
-        
-        // Actualizar Título
-        document.getElementById('main-title').innerText = name.charAt(0).toUpperCase() + name.slice(1);
-
-        // Cambiar Contenido
-        document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
-        document.getElementById('section-' + name).style.display = 'block';
+    const saved = JSON.stringify(look);
+    const dirty = document.querySelector('[data-dirty-note]');
+    const markDirty = () => { dirty.hidden = JSON.stringify(look) === saved; };
+    function choose(group, btn) {
+        group.forEach(b => { const on = b === btn; b.classList.toggle('is-active', on); b.setAttribute('aria-checked', on); });
     }
+    ['bg', 'border'].forEach(kind => {
+        const group = [...document.querySelectorAll(`[data-pick="${kind}"]`)];
+        group.forEach(b => b.addEventListener('click', () => { look[kind] = b.dataset.value; choose(group, b); markDirty(); }));
+    });
+    const glowBtns = [...document.querySelectorAll('[data-glow]')];
+    glowBtns.forEach(b => b.addEventListener('click', () => { look.glow = b.dataset.glow; choose(glowBtns, b); markDirty(); }));
 
-    function selectItem(type, value, element) {
-        selectedSettings[type] = value;
-        document.querySelectorAll('.' + type + '-opt').forEach(el => el.classList.remove('active'));
-        element.classList.add('active');
-    }
-
-    function saveCustomization() {
-        showConfirm("¿Quieres aplicar estos cambios cosméticos a tu perfil?", function() {
-            postJSON('/api/user/update-cosmetics', selectedSettings).then(data => {
-                showToast(data.success ? '¡Perfil personalizado con éxito!' : data.message, data.success ? 'success' : 'error');
-            });
+    let prefs = {{ prefs | tojson }};
+    function savePrefs(next, okMsg) {
+        return postJSON('/api/user/update-prefs', next).then(data => {
+            if (data.success) { prefs = data.prefs; showToast(okMsg, 'success'); }
+            else showToast(data.message, 'error');
+            return data.success;
         });
     }
 
-    // --- Mantenemos tus funciones originales ---
-    function toggleEdit(id) { document.getElementById(id).classList.toggle('active'); }
-    
-    let onConfirmCallback = null;
-    function showConfirm(msg, callback) {
-        document.getElementById('confirm-message').innerText = msg;
-        document.getElementById('confirm-modal').style.display = 'flex';
-        onConfirmCallback = callback;
-    }
-    function closeConfirm() { document.getElementById('confirm-modal').style.display = 'none'; }
-    document.getElementById('btn-confirm-yes').onclick = function() {
-        if (onConfirmCallback) onConfirmCallback();
-        closeConfirm();
-    };
+    document.querySelector('[data-save-look]').addEventListener('click', e => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        Promise.all([
+            postJSON('/api/user/update-cosmetics', {bg: look.bg, border: look.border}),
+            postJSON('/api/user/update-prefs', {...prefs, glow: look.glow}),
+        ]).then(([cos, pr]) => {
+            if (cos.success && pr.success) {
+                prefs = pr.prefs;
+                showToast('Apariencia guardada. ¡Mira tu perfil!', 'success');
+                dirty.hidden = true;
+            } else {
+                showToast((cos.success ? pr : cos).message || 'No se pudo guardar.', 'error');
+            }
+        }).catch(() => showToast('Ocurrió un error en la conexión.', 'error'))
+          .finally(() => { btn.disabled = false; });
+    });
 
-    function confirmDeleteNuzlocke() {
-        showConfirm("¿ESTÁS SEGURO? Perderás todo tu progreso actual.", function() {
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = "{{ url_for('nuzlocke.reset') }}";
-            const token = document.createElement('input');
-            token.type = 'hidden'; token.name = 'csrf_token'; token.value = CSRF_TOKEN;
-            form.appendChild(token);
-            document.body.appendChild(form);
-            form.submit();
+    // Preferences form
+    const form = document.getElementById('prefs-form');
+    const motto = form.elements.motto;
+    motto.addEventListener('input', () => { form.querySelector('[data-count]').textContent = motto.value.length; });
+    const champ = form.elements.fav_champ;
+    const champImg = form.querySelector('[data-champ-preview]');
+    const champs = new Set([...document.querySelectorAll('#champ-list option')].map(o => o.value));
+    const version = {{ ddragon_version | tojson }};
+    champ.addEventListener('input', () => {
+        const ok = champs.has(champ.value);
+        champImg.hidden = !ok;
+        if (ok) champImg.src = `https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${champ.value}.png`;
+    });
+    form.addEventListener('submit', e => {
+        e.preventDefault();
+        if (champ.value && !champs.has(champ.value)) { showToast('Elige un campeón de la lista.', 'error'); champ.focus(); return; }
+        const next = {
+            ...prefs,
+            motto: motto.value.trim(),
+            fav_champ: champ.value,
+            rank_tab: form.elements.rank_tab.value,
+            motion: form.elements.motion.checked,
+        };
+        savePrefs(next, 'Preferencias guardadas.').then(ok => {
+            if (ok) document.body.classList.toggle('motion-off', !next.motion);
+        });
+    });
+
+    // Reset Nuzlocke (confirmation dialog, then a real POST with the CSRF token)
+    const resetBtn = document.querySelector('[data-reset-run]');
+    if (resetBtn) {
+        const dlg = document.getElementById('reset-dialog');
+        resetBtn.addEventListener('click', () => dlg.showModal());
+        dlg.addEventListener('close', () => {
+            if (dlg.returnValue !== 'ok') return;
+            const f = document.createElement('form');
+            f.method = 'POST';
+            f.action = {{ url_for('nuzlocke.reset') | tojson }};
+            f.innerHTML = `<input type="hidden" name="csrf_token" value="${esc(CSRF_TOKEN)}">`;
+            document.body.appendChild(f);
+            f.submit();
         });
     }
+})();
 </script>
 {% endblock %}

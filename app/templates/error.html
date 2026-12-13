@@ -1,9 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Error {{ code }}{% endblock %}
 {% block content %}
-<div class="empty-state-box error-page">
-    <h1>{{ code }}</h1>
-    <p>{{ message }}</p>
-    <a href="{{ url_for('main.home') }}" class="btn-hextech">Volver al inicio</a>
+<div class="error-page">
+    <p class="error-code" aria-hidden="true">{{ code }}</p>
+    <h1 class="error-title">{{ 'Esta grieta está vacía' if code == 404 else 'Algo se rompió en la grieta' }}</h1>
+    <p class="error-msg">{{ message }}</p>
+    <div class="error-actions">
+        <a href="{{ url_for('main.home') }}" class="btn-hextech btn-solid">Volver al ranking</a>
+        {% if code == 404 %}<button type="button" class="btn-hextech" onclick="document.querySelector('.search-input, #search-input, input[type=search]')?.focus()">Buscar invocador</button>{% endif %}
+    </div>
 </div>
 {% endblock %}

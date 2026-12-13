@@ -6,12 +6,14 @@ from datetime import timedelta
 
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import func
+from sqlalchemy import func, update
+from sqlalchemy.exc import IntegrityError
 
 from app import db
 from app.constants import LANE_POOLS, OPGG_LANES, ranking_score
 from app.forms import ChangePasswordForm
-from app.models import NuzlockeRun, ShopItem, SoloMatch, User, utcnow
+from app.models import NuzlockeRun, ShopItem, SoloMatch, User, user_items, utcnow
+from app.prefs import GLOWS, MOTTO_MAX, RANK_TABS, clean_prefs, dump_prefs
 from app.routes.auth import find_user
 from app.services import retoq
 from app.services.riot_api import QUEUE_FLEX, QUEUE_SOLO, RiotAPIError, ddragon, riot
@@ -86,19 +88,21 @@ def profile_data(user):
 def home():
     if current_user.is_authenticated and current_user.is_retoq:
         return redirect(url_for('retoq.index'))
-    return render_template('index.html')
+    tab = current_user.prefs['rank_tab'] if current_user.is_authenticated else 'NUZLOL'
+    return render_template('index.html', start_tab=tab if tab in RANK_TABS else 'NUZLOL')
 
 
 def _nuzlocke_row(user):
     run = user.nuzlockes.order_by(NuzlockeRun.id.desc()).first()
     row = {'active': False, 'wins': 0, 'status': 'SIN RUN', 'mvp_img': None, 'mvp_name': '---',
-           'lane_img': None, 'team': []}
+           'lane_img': None, 'team': [], 'alive': 0, 'kda': None, 'kda_line': None}
     if not run:
         return row
     s = run_summary(run)
     opgg_lane = OPGG_LANES.get(run.lane.upper(), 'jungle')
     row.update(
         active=run.is_active, wins=s['total_wins'], lane_img=lane_icon(run.lane),
+        alive=s['alive'] if run.is_active else 0, kda=s['kda'], kda_line=s['kda_line'],
         status='TERMINADO' if not run.is_active else ('MUERTO' if s['game_over'] else 'VIVO'),
         mvp_img=s['mvp']['img'] if s['mvp'] else None, mvp_name=s['mvp']['name'] if s['mvp'] else '---',
         team=[{
@@ -166,7 +170,8 @@ def summoner_profile(name, tag):
                nuzlocke=None, nuzlocke_matches=[], nuzlocke_mvp=None, is_game_over=False, all_alive=False,
                nuzlocke_lane_img=lane_icon('FILL'), has_more_history=False,
                lane_pools={lane: sorted(pool) for lane, pool in LANE_POOLS.items()},
-               retoq_entry=retoq.active_entry(user) if user.is_retoq else None)
+               retoq_entry=retoq.active_entry(user) if user.is_retoq else None,
+               fav_champ_img=ddragon.champion_img(user.prefs['fav_champ']) if user.prefs['fav_champ'] else None)
 
     run = None if user.is_retoq else user.active_run()
     if run:
@@ -259,7 +264,25 @@ def search_users():
 @login_required
 def settings():
     return render_template('settings.html', active_run=current_user.active_run(), player=current_user,
-                           password_form=ChangePasswordForm())
+                           password_form=ChangePasswordForm(), prefs=current_user.prefs, glows=GLOWS,
+                           motto_max=MOTTO_MAX, champ_ids=_champ_ids(), ddragon_version=ddragon.get_version(),
+                           fav_img=ddragon.champion_img(fav) if (fav := current_user.prefs['fav_champ']) else None)
+
+
+def _champ_ids():
+    ddragon.ensure_loaded()
+    return sorted(ddragon.champ_ids or {c for pool in LANE_POOLS.values() for c in pool})
+
+
+@main_bp.route('/api/user/update-prefs', methods=['POST'])
+@login_required
+def update_prefs():
+    prefs, error = clean_prefs(request.get_json(silent=True), ddragon.is_champion)
+    if error:
+        return jsonify({'success': False, 'message': error}), 400
+    current_user.prefs_json = dump_prefs(prefs)
+    db.session.commit()
+    return jsonify({'success': True, 'prefs': prefs})
 
 
 @main_bp.route('/settings/change-password', methods=['POST'])
@@ -274,14 +297,17 @@ def change_password():
         for errors in form.errors.values():
             for e in errors:
                 flash(e, 'error')
-    return redirect(url_for('main.settings'))
+    return redirect(url_for('main.settings', _anchor='security'))
 
 
 @main_bp.route('/api/user/update-cosmetics', methods=['POST'])
 @login_required
 def update_cosmetics():
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
     bg, border = data.get('bg', 'default.png'), data.get('border', 'none')
+    if not isinstance(bg, str) or not isinstance(border, str):
+        return jsonify({'success': False, 'message': 'Datos inválidos.'}), 400
     owned = {(i.type, i.image_url) for i in current_user.owned_items}
     if bg != 'default.png' and ('background', bg) not in owned:
         return jsonify({'success': False, 'message': 'No tienes ese fondo.'}), 403
@@ -307,13 +333,22 @@ def shop():
 @login_required
 def buy_item(item_id):
     item = db.session.get(ShopItem, item_id) or abort(404)
-    # Lock the buyer row so two quick clicks cannot spend the same points twice.
-    user = db.session.query(User).filter_by(id=current_user.id).with_for_update().one()
-    if item in user.owned_items:
+    if item in current_user.owned_items:
         return jsonify({'success': False, 'message': 'Ya posees este artículo.'})
-    if user.points < item.price:
-        return jsonify({'success': False, 'message': f'Te faltan {item.price - user.points} puntos.'})
-    user.points -= item.price
-    user.owned_items.append(item)
-    db.session.commit()
-    return jsonify({'success': True, 'message': f'¡Adquiriste {item.name}!', 'new_points': user.points})
+    # Spend in one conditional UPDATE: two quick clicks (or the worker adding points at the
+    # same time) can never spend the same balance twice.
+    spent = db.session.execute(
+        update(User).where(User.id == current_user.id, User.points >= item.price)
+        .values(points=User.points - item.price))
+    if spent.rowcount == 0:
+        db.session.rollback()
+        missing = item.price - (current_user.points or 0)
+        return jsonify({'success': False, 'message': f'Te faltan {max(missing, 1)} puntos.'})
+    db.session.execute(user_items.insert().values(user_id=current_user.id, item_id=item.id))
+    try:
+        db.session.commit()
+    except IntegrityError:  # the same item bought twice at once: the second one is undone
+        db.session.rollback()
+        return jsonify({'success': False, 'message': 'Ya posees este artículo.'})
+    new_points = db.session.scalar(db.select(User.points).where(User.id == current_user.id))
+    return jsonify({'success': True, 'message': f'¡Adquiriste {item.name}!', 'new_points': new_points})

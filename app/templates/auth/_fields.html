@@ -1,0 +1,58 @@
+{# Form field macros for the login and register pages. #}
+{% macro error_line(id, message) -%}
+    <p class="gate-error" id="{{ id }}" role="alert">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>{{ message }}
+    </p>
+{%- endmacro %}
+
+{% macro riot_id(form) -%}
+    {# One line of error for the whole Riot ID: the name's first, else the tag's. #}
+    {% set err = (form.riot_name.errors or form.riot_tag.errors or [None])[0] %}
+    {% set described = 'riot-id-hint' ~ (' riot-id-error' if err else '') %}
+    <div class="gate-field">
+        <label class="gate-label" for="{{ form.riot_name.id }}">Riot ID</label>
+        <div class="riot-id {{ 'has-error' if err }}" data-riot-id>
+            {{ form.riot_name(class="riot-id-name", placeholder="Nombre", autocomplete="username",
+                              autocapitalize="off", spellcheck="false",
+                              **{'aria-describedby': described, 'aria-invalid': 'true' if form.riot_name.errors else 'false'}) }}
+            <span class="riot-id-hash" aria-hidden="true">#</span>
+            {{ form.riot_tag(class="riot-id-tag", placeholder="LAS", autocomplete="off", autocapitalize="characters", spellcheck="false",
+                             **{'aria-label': 'Tag', 'aria-describedby': described,
+                                'aria-invalid': 'true' if form.riot_tag.errors else 'false'}) }}
+        </div>
+        <p class="gate-hint" id="riot-id-hint">Tal cual aparece en el cliente. Puedes pegarlo entero: Nombre#TAG.</p>
+        {% if err %}{{ error_line('riot-id-error', err) }}{% endif %}
+    </div>
+{%- endmacro %}
+
+{% macro password(field, autocomplete, meter=False, confirm_of=None, label=None) -%}
+    {% set err = field.errors[0] if field.errors else None %}
+    {% set described = (field.id ~ '-meter' if meter else '') ~ (' ' ~ field.id ~ '-error' if err else '') %}
+    {% set extra = {'aria-invalid': 'true' if err else 'false'} %}
+    {% if described.strip() %}{% set _ = extra.update({'aria-describedby': described.strip()}) %}{% endif %}
+    {% if confirm_of %}{% set _ = extra.update({'data-pw-confirm': confirm_of}) %}{% endif %}
+    <div class="gate-field">
+        <label class="gate-label" for="{{ field.id }}">{{ label or field.label.text }}</label>
+        <div class="pw {{ 'has-error' if err }}">
+            {{ field(class="pw-input", autocomplete=autocomplete, **extra) }}
+            {% if confirm_of %}
+            <span class="pw-match" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
+            {% else %}
+            <button type="button" class="pw-toggle" data-pw-toggle aria-label="Mostrar contraseña" aria-pressed="false">
+                <i class="fa-solid fa-eye" aria-hidden="true"></i>
+            </button>
+            {% endif %}
+        </div>
+        <p class="gate-caps" hidden><i class="fa-solid fa-arrow-up" aria-hidden="true"></i>Bloq Mayús está activado</p>
+        {% if meter %}
+        <div class="pw-meter" data-pw-meter aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <p class="gate-hint" id="{{ field.id }}-meter" data-pw-meter-text aria-live="polite">Mínimo 6 caracteres.</p>
+        {% endif %}
+        {% if confirm_of %}
+        <p class="gate-error" data-pw-mismatch hidden role="status">
+            <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>Las contraseñas no coinciden.
+        </p>
+        {% endif %}
+        {% if err %}{{ error_line(field.id ~ '-error', err) }}{% endif %}
+    </div>
+{%- endmacro %}

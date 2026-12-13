@@ -6,6 +6,7 @@ from collections import Counter
 from datetime import timedelta
 
 from flask import current_app
+from sqlalchemy import update as sa_update
 
 from app import db
 from app.constants import division_value, ladder_score, tier_value
@@ -192,11 +193,30 @@ def _active_runs_by_puuid():
     return {u.riot_puuid: (u, r) for u, r in rows}
 
 
+SUMMONERS_RIFT = 11
+
+
+def _counts_for_nuzlocke(info):
+    """Flex (440) or any other ranked Summoner's Rift queue except Solo/Duo, i.e. Ranked 5s."""
+    queue = info.get('queueId')
+    if queue == QUEUE_FLEX:
+        return True
+    return queue not in (QUEUE_SOLO, None) and info.get('mapId') == SUMMONERS_RIFT
+
+
 def sync_nuzlocke_matches(user, run):
-    """Scan the user's recent Flex games and record them for *every* app player
-    with an active Nuzlocke who took part. Raises RiotAPIError."""
+    """Scan the user's recent 5-player ranked games (Flex and the Ranked 5s queue) and record them
+    for *every* app player with an active Nuzlocke who took part. Raises RiotAPIError.
+
+    Ranked 5s has no published queue id, so we ask for every *ranked* game and keep the ones on
+    Summoner's Rift that are not Solo/Duo."""
     start_ms = to_ms(run.start_date) - NUZLOCKE_START_BUFFER_MS
-    ids = riot.match_ids(user.riot_puuid, QUEUE_FLEX, count=20, start_time=start_ms // 1000)
+    ids = riot.match_ids(user.riot_puuid, count=30, start_time=start_ms // 1000, match_type='ranked')
+    # Solo/Duo games are already stored by sync_solo_matches: drop them without downloading.
+    solo_ids = {m for (m,) in db.session.query(SoloMatch.match_id)
+                .filter(SoloMatch.user_id == user.id, SoloMatch.queue_id == QUEUE_SOLO,
+                        SoloMatch.match_id.in_(ids))} if ids else set()
+    ids = [i for i in ids if i not in solo_ids]
     if not ids:
         run.last_update = utcnow()
         db.session.commit()
@@ -217,6 +237,8 @@ def sync_nuzlocke_matches(user, run):
         if not data:
             continue
         info = data['info']
+        if not _counts_for_nuzlocke(info):
+            continue
         for p in info['participants']:
             owner = runs_by_puuid.get(p['puuid'])
             if not owner:
@@ -237,7 +259,9 @@ def sync_nuzlocke_matches(user, run):
                 else:
                     points = p['kills'] * 10 - p['deaths'] * 10 + p['assists'] * 5
                 points = max(0, points)
-                target_user.points = (target_user.points or 0) + points
+                # SQL-side increment (SET points = points + n): never overwrites a purchase made meanwhile.
+                db.session.execute(sa_update(User).where(User.id == target_user.id)
+                                   .values(points=User.points + points))
 
             db.session.add(NuzlockeMatch(
                 run_id=target_run.id, match_id=match_id, champion_name=p['championName'], win=p['win'],
@@ -283,8 +307,19 @@ def run_summary(run):
     if wins:
         name, count = wins.most_common(1)[0]
         mvp = {'name': name, 'wins': count, 'img': ddragon.champion_img(name)}
+    # Run KDA over every counted game: (kills + assists) / deaths, deaths floored at 1.
+    k = d = a = games = 0
+    for (kda,) in db.session.query(NuzlockeMatch.kda).filter_by(run_id=run.id, is_ignored=False):
+        try:
+            kk, dd, aa = (int(x) for x in (kda or '').split('/'))
+        except ValueError:
+            continue
+        k, d, a, games = k + kk, d + dd, a + aa, games + 1
     return {
         'champions': champs,
+        'alive': len(champs) - dead,
+        'kda': round((k + a) / max(d, 1), 2) if games else None,
+        'kda_line': f"{k / games:.1f} / {d / games:.1f} / {a / games:.1f}" if games else None,
         'total_wins': sum(wins.values()),
         'mvp': mvp,
         'all_alive': bool(champs) and dead == 0,
@@ -300,7 +335,7 @@ def full_update(user):
     sync_solo_matches(user)
     if not user.is_retoq:
         sync_flex_matches(user)
-    run = user.active_run()
+    run = None if user.is_retoq else user.active_run()  # the Nuzlocke is frozen during Reto-Q
     if run:
         sync_nuzlocke_matches(user, run)
     refresh_profile(user)
