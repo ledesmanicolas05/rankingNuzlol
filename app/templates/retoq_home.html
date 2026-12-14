@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}RETO-Q - Muerte Súbita{% endblock %}
+{% block title %}{{ t('Reto-Q: muerte súbita') }} · rankingNuzlol{% endblock %}
 
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 
@@ -15,7 +15,7 @@
             {% if r.tier != 'UNRANKED' %}
                 <span class="rank-text">{{ r.tier }} {{ r.rank }}</span><span class="lp-text">· {{ r.lp }} LP</span>
             {% else %}
-                <span class="lp-text">UNRANKED</span>
+                <span class="lp-text">{{ t('UNRANKED') }}</span>
             {% endif %}
         </div>
     </div>
@@ -25,11 +25,11 @@
 {% block content %}
 <div class="retoq-container fade-in">
     <header class="retoq-header">
-        <h1 class="glitch-text">RETO-Q</h1>
-        <p class="retoq-subtitle">LA LIGA DE LOS CONDENADOS</p>
+        <h1 class="glitch-text">{{ t('RETO-Q') }}</h1>
+        <p class="retoq-subtitle">{{ t('LA LIGA DE LOS CONDENADOS') }}</p>
         <p class="retoq-rules">
-            Juega <strong>exactamente {{ season.games_per_week if season else 5 }} rankeds Solo/Duo por semana</strong>.
-            Ni una más, ni una menos. Si fallas, quedas eliminado. Gana el que más LP suba.
+            {{ t('Juega') }} <strong>{{ t('exactamente {n} rankeds Solo/Duo por semana', n=season.games_per_week if season else 5) }}</strong>.
+            {{ t('Ni una más, ni una menos. Si fallas, quedas eliminado. Gana el que más LP suba.') }}
         </p>
     </header>
 
@@ -38,33 +38,33 @@
         {% if season and season.status == 'finished' %}
             <div class="retoq-banner">
                 {% if season.winner %}
-                    <span class="crown">👑</span> El último Reto-Q lo ganó <strong>{{ season.winner.riot_id }}</strong>
+                    <span class="crown">👑</span> {{ t('El último Reto-Q lo ganó') }} <strong>{{ season.winner.riot_id }}</strong>
                 {% else %}
                     El último Reto-Q terminó sin sobrevivientes.
                 {% endif %}
             </div>
         {% endif %}
         <div class="retoq-lobby-card">
-            <h2>No hay un Reto-Q abierto</h2>
-            <p class="muted">Abre un lobby: el reto empieza recién cuando todos los inscriptos confirman que están listos.</p>
+            <h2>{{ t('No hay un Reto-Q abierto') }}</h2>
+            <p class="muted">{{ t('Abre un lobby: el reto empieza recién cuando todos los inscriptos confirman que están listos.') }}</p>
             {% if current_user.is_authenticated %}
                 <form method="post" action="{{ url_for('retoq.join') }}">{{ csrf() }}
-                    <button class="btn-retoq">Crear lobby y unirme</button>
+                    <button class="btn-retoq">{{ t('Crear lobby y unirme') }}</button>
                 </form>
             {% else %}
-                <a class="btn-retoq" href="{{ url_for('auth.login') }}">Ingresa para participar</a>
+                <a class="btn-retoq" href="{{ url_for('auth.login') }}">{{ t('Ingresa para participar') }}</a>
             {% endif %}
         </div>
         {% if season and season.status == 'finished' %}
-            <h3 class="section-title">Resultado final</h3>
+            <h3 class="section-title">{{ t('Resultado final') }}</h3>
         {% endif %}
 
     {% elif season.status == 'lobby' %}
         <div class="retoq-lobby-card">
-            <h2>Lobby abierto</h2>
+            <h2>{{ t('Lobby abierto') }}</h2>
             <p class="muted">
-                {{ ready_count }} de {{ rows|length }} listos.
-                {% if rows|length < 2 %}Se necesitan al menos 2 jugadores.{% else %}El reto empieza cuando todos estén listos.{% endif %}
+                {{ t('{a} de {b} listos.', a=ready_count, b=rows|length) }}
+                {% if rows|length < 2 %}{{ t('Se necesitan al menos 2 jugadores.') }}{% else %}{{ t('El reto empieza cuando todos estén listos.') }}{% endif %}
             </p>
             <div class="ready-meter" aria-hidden="true">
                 <div class="ready-meter-fill" style="width: {{ (ready_count / rows|length * 100) if rows else 0 }}%"></div>
@@ -79,11 +79,11 @@
                         </button>
                     </form>
                     <form method="post" action="{{ url_for('retoq.leave') }}">{{ csrf() }}
-                        <button class="btn-lol-cancel">Salir del lobby</button>
+                        <button class="btn-lol-cancel">{{ t('Salir del lobby') }}</button>
                     </form>
                 {% else %}
                     <form method="post" action="{{ url_for('retoq.join') }}">{{ csrf() }}
-                        <button class="btn-retoq">Unirme al lobby</button>
+                        <button class="btn-retoq">{{ t('Unirme al lobby') }}</button>
                     </form>
                 {% endif %}
                 </div>
@@ -104,10 +104,10 @@
     {# ----------------------------------------------------------- ACTIVE #}
     {% else %}
         <div class="stats-bar">
-            <span>SEMANA <strong>{{ week + 1 }}</strong></span>
-            <span>CIERRA EN <strong>{{ '%.1f'|format(days_left) }} días</strong></span>
-            <span>VIVOS <strong>{{ alive_count }}</strong></span>
-            <span>ELIMINADOS <strong class="danger">{{ rows|length - alive_count }}</strong></span>
+            <span>{{ t('SEMANA') }} <strong>{{ week + 1 }}</strong></span>
+            <span>{{ t('CIERRA EN') }} <strong>{{ '%.1f'|format(days_left) }} días</strong></span>
+            <span>{{ t('VIVOS') }} <strong>{{ alive_count }}</strong></span>
+            <span>{{ t('ELIMINADOS') }} <strong class="danger">{{ rows|length - alive_count }}</strong></span>
         </div>
     {% endif %}
 
@@ -118,9 +118,9 @@
             <thead>
                 <tr>
                     <th class="col-center">#</th>
-                    <th class="col-left">Gladiador</th>
-                    <th class="col-center">Rendimiento</th>
-                    <th class="col-center">Estado</th>
+                    <th class="col-left">{{ t('Gladiador') }}</th>
+                    <th class="col-center">{{ t('Rendimiento') }}</th>
+                    <th class="col-center">{{ t('Estado') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -131,21 +131,21 @@
                     <td class="col-left">{{ player_cell(r) }}</td>
                     <td class="col-center">
                         {% if e.initial_ladder_score is none %}
-                            <span class="muted">Esperando primer ranking</span>
+                            <span class="muted">{{ t('Esperando primer ranking') }}</span>
                         {% else %}
                             <span class="lp-gain {{ 'gain-pos' if r.lp_gained >= 0 else 'gain-neg' }}">
                                 {{ '+' if r.lp_gained > 0 }}{{ r.lp_gained }} LP
                             </span>
-                            <div class="muted small">en {{ r.games }} partidas</div>
+                            <div class="muted small">{{ t('en {n} partidas', n=r.games) }}</div>
                         {% endif %}
                     </td>
                     <td class="col-center">
                         <div class="status-stack">
                         {% if e.is_banned %}
-                            <span class="status-badge badge-dead">ELIMINADO</span>
+                            <span class="status-badge badge-dead">{{ t('ELIMINADO') }}</span>
                             <span class="muted small">{{ e.ban_reason }}</span>
                         {% elif season.status == 'finished' %}
-                            <span class="status-badge badge-safe">CAMPEÓN</span>
+                            <span class="status-badge badge-safe">{{ t('CAMPEÓN') }}</span>
                         {% else %}
                             <span class="status-badge {{ 'badge-safe' if r.weekly == season.games_per_week else 'badge-danger' }}">
                                 {{ 'A SALVO' if r.weekly == season.games_per_week else 'EN RIESGO' }}

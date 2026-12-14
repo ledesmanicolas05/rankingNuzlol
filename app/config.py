@@ -23,6 +23,9 @@ class Config:
 
     SECRET_KEY = os.environ.get('SECRET_KEY')
 
+    # Local testing only: this Riot name always has the division roulette (ignored in production).
+    DEV_INFINITE_ROULETTE = os.environ.get('DEV_INFINITE_ROULETTE', '').strip()
+
     SQLALCHEMY_DATABASE_URI = _database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {'pool_pre_ping': True, 'pool_recycle': 280}

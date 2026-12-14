@@ -1,5 +1,6 @@
 import logging
 import random
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
@@ -7,13 +8,17 @@ from flask_login import current_user, login_user, logout_user
 from sqlalchemy import func
 
 from app import db
+from app.i18n import t
 from app.forms import LoginForm, RegistrationForm
-from app.models import User
+from app.models import User, utcnow
 from app.services.riot_api import RiotAPIError, riot
 from app.services.sync import safe_full_update
 
 log = logging.getLogger(__name__)
 auth_bp = Blueprint('auth', __name__)
+
+MAX_FAILED_LOGINS = 5
+LOGIN_LOCK = timedelta(minutes=10)
 
 
 def find_user(name, tag):
@@ -59,9 +64,22 @@ def login():
     form = LoginForm()
     if form.validate_on_submit():
         user = find_user(form.riot_name.data, form.riot_tag.data)
+        if user is not None and user.locked_until and user.locked_until > utcnow():
+            minutes = max(1, int((user.locked_until - utcnow()).total_seconds() // 60) + 1)
+            flash(t('Demasiados intentos fallidos. Probá de nuevo en {n} min.', n=minutes), 'error')
+            return render_template('auth/login.html', title='Ingresar', form=form, splash=_splash())
         if user is not None and user.check_password(form.password.data):
+            user.failed_logins, user.locked_until = 0, None
+            db.session.commit()
             login_user(user, remember=form.remember_me.data)
             return redirect(_safe_next() or _profile_url(user))
+        if user is not None:
+            # Lock the account for a while after repeated wrong passwords (shared by every worker via the DB).
+            user.failed_logins = (user.failed_logins or 0) + 1
+            if user.failed_logins >= MAX_FAILED_LOGINS:
+                user.failed_logins = 0
+                user.locked_until = utcnow() + LOGIN_LOCK
+            db.session.commit()
         # Render instead of redirecting, so the Riot ID the user typed stays in the form.
         flash('Usuario o contraseña inválidos. Revisa el nombre y el tag.', 'error')
     return render_template('auth/login.html', title='Ingresar', form=form, splash=_splash())

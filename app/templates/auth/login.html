@@ -1,9 +1,9 @@
 {% extends "auth/_gate.html" %}
 {% from "auth/_fields.html" import riot_id, password %}
 
-{% block claim %}Tu cuenta, tu ranking, tu racha.{% endblock %}
-{% block heading %}Iniciar sesión{% endblock %}
-{% block lead %}Entra con tu Riot ID y la contraseña de rankingNuzlol.{% endblock %}
+{% block claim %}{{ t('Tu cuenta, tu ranking, tu racha.') }}{% endblock %}
+{% block heading %}{{ t('Iniciar sesión') }}{% endblock %}
+{% block lead %}{{ t('Entra con tu Riot ID y la contraseña de rankingNuzlol.') }}{% endblock %}
 
 {% block form %}
 <form class="gate-form" action="" method="post" novalidate>
@@ -14,14 +14,14 @@
     <label class="gate-check">
         {{ form.remember_me() }}
         <span class="gate-check-box" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
-        <span>Mantener la sesión iniciada</span>
+        <span>{{ t('Mantener la sesión iniciada') }}</span>
     </label>
 
     <button type="submit" class="gate-submit" data-idle="Ingresar" data-busy="Ingresando…">
-        <span class="gate-submit-label">Ingresar</span>
+        <span class="gate-submit-label">{{ t('Ingresar') }}</span>
         <i class="fa-solid fa-arrow-right gate-submit-icon" aria-hidden="true"></i>
     </button>
 </form>
 {% endblock %}
 
-{% block switch %}¿Todavía no tienes cuenta? <a href="{{ url_for('auth.register') }}">Regístrate</a>{% endblock %}
+{% block switch %}{{ t('¿Todavía no tienes cuenta?') }} <a href="{{ url_for('auth.register') }}">{{ t('Regístrate') }}</a>{% endblock %}

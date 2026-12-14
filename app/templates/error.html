@@ -6,8 +6,8 @@
     <h1 class="error-title">{{ 'Esta grieta está vacía' if code == 404 else 'Algo se rompió en la grieta' }}</h1>
     <p class="error-msg">{{ message }}</p>
     <div class="error-actions">
-        <a href="{{ url_for('main.home') }}" class="btn-hextech btn-solid">Volver al ranking</a>
-        {% if code == 404 %}<button type="button" class="btn-hextech" onclick="document.querySelector('.search-input, #search-input, input[type=search]')?.focus()">Buscar invocador</button>{% endif %}
+        <a href="{{ url_for('main.home') }}" class="btn-hextech btn-solid">{{ t('Volver al ranking') }}</a>
+        {% if code == 404 %}<button type="button" class="btn-hextech" onclick="document.querySelector('.search-input, #search-input, input[type=search]')?.focus()">{{ t('Buscar invocador') }}</button>{% endif %}
     </div>
 </div>
 {% endblock %}

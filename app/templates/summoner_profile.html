@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/cosmetics.html" import bg_layer, bg_style, frame %}
 
-{% block title %}Perfil {{ player.nombre_corto }} - {{ 'RetoQ' if is_retoq else 'Nuzlol' }}{% endblock %}
+{% block title %}{{ player.nombre_corto }} · rankingNuzlol{% endblock %}
 
 {% block content %}
 <input type="hidden" id="data-nuz-mvp-img" value="{{ nuzlocke_mvp.img if nuzlocke_mvp else default_icon }}">
@@ -20,7 +20,8 @@
 
 
 {% set prefs = user.prefs %}
-<div class="profile-hero glow-{{ prefs.glow }}" style="{{ bg_style(player.profile_bg) }}">
+{% set plain_bg = player.profile_bg in (None, '', 'default.png', 'fx:classic') %}
+<div class="profile-hero glow-{{ prefs.glow }}{{ ' is-plain' if plain_bg }}" style="{{ bg_style(player.profile_bg) }}">
     {{ bg_layer(player.profile_bg) }}
     
     <div class="hero-side">
@@ -28,7 +29,7 @@
             <div class="hero-img-wrapper">
                 <img id="header-left-img" class="slot-item" 
                      src="{{ solo_data.main_champ_img if is_retoq else (nuzlocke_mvp.img if nuzlocke_mvp else default_icon) }}" 
-                     alt="Left Icon">
+                     alt="{{ t('Left Icon') }}">
             </div>
             <div class="hero-text">
                 <span id="header-left-title" class="hero-title text-fade">
@@ -51,19 +52,19 @@
         </h1>
         {% if prefs.motto %}<p class="profile-motto">“{{ prefs.motto }}”</p>{% endif %}
         <div class="profile-meta">
-            <span>Nivel {{ player.level }}</span>
+            <span>{{ t('Nivel {n}', n=player.level) }}</span>
             {% if prefs.fav_champ %}
-            <span class="fav-champ-pill" title="Campeón favorito">
+            <span class="fav-champ-pill" title="{{ t('Campeón favorito') }}">
                 <img src="{{ fav_champ_img }}" alt="" width="20" height="20">{{ prefs.fav_champ }}
             </span>
             {% endif %}
-            {% if player.is_live %}<span class="live-pill"><span class="live-dot"></span> EN PARTIDA</span>{% endif %}
-            {% if is_retoq %}<span class="retoq-pill">JUGADOR RETO-Q{% if retoq_entry and retoq_entry.is_banned %} · ELIMINADO{% endif %}</span>{% endif %}
+            {% if player.is_live %}<span class="live-pill"><span class="live-dot"></span> {{ t('EN PARTIDA') }}</span>{% endif %}
+            {% if is_retoq %}<span class="retoq-pill">{{ t('JUGADOR RETO-Q') }}{% if retoq_entry and retoq_entry.is_banned %} · {{ t('ELIMINADO') }}{% endif %}</span>{% endif %}
         </div>
         {% if current_user.is_authenticated %}
         <form method="post" action="{{ url_for('main.refresh_summoner', user_id=user.id) }}" class="refresh-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn-hextech btn-small"><i class="fa-solid fa-rotate"></i> Actualizar</button>
+            <button type="submit" class="btn-hextech btn-small"><i class="fa-solid fa-rotate"></i> {{ t('Actualizar') }}</button>
         </form>
         {% endif %}
     </div>
@@ -73,7 +74,7 @@
             <div class="hero-img-wrapper square" style="overflow: hidden;">
                 <img id="header-right-img" class="slot-item" 
                      src="{{ solo_data.main_role_img if is_retoq else nuzlocke_lane_img }}" 
-                     alt="Lane">
+                     alt="{{ t('Lane') }}">
             </div>
             <div class="hero-text">
                 <span id="header-right-title" class="hero-title text-fade">{{ 'Rol SoloQ' if is_retoq else 'Rol Nuzlol' }}</span>
@@ -91,11 +92,11 @@
         <div class="rank-card-body">
             <span class="rank-card-label">{{ label }}</span>
             {% if tier == 'UNRANKED' %}
-                <span class="rank-card-tier">Sin rango</span>
-                <span class="rank-card-meta">Todavía no jugó sus partidas de clasificación</span>
+                <span class="rank-card-tier">{{ t('Sin rango') }}</span>
+                <span class="rank-card-meta">{{ t('Todavía no jugó sus partidas de clasificación') }}</span>
             {% else %}
                 <span class="rank-card-tier">{{ tier | capitalize }} {{ rank }} <small>{{ lp }} LP</small></span>
-                <span class="rank-card-meta"><b class="txt-win">{{ wins }}V</b> <b class="txt-loss">{{ losses }}D</b> · {{ winrate }}% winrate</span>
+                <span class="rank-card-meta"><b class="txt-win">{{ wins }}{{ t('V') }}</b> <b class="txt-loss">{{ losses }}{{ t('D') }}</b> · {{ winrate }}% WR</span>
                 <div class="rank-card-bar"><span style="width: {{ winrate }}%"></span></div>
             {% endif %}
         </div>
@@ -109,11 +110,11 @@
     {% endif %}
 </div>
 
-<nav class="profile-tabs-section" aria-label="Secciones del perfil">
+<nav class="profile-tabs-section" aria-label="{{ t('Secciones del perfil') }}">
     <div class="tabs-buttons">
         {% if not is_retoq %}
-            <button class="tab-btn" onclick="switchMode(0)"><span class="tab-label">Flex</span><span class="tab-meta">Historial 5v5</span></button>
-            <button class="tab-btn active" onclick="switchMode(1)"><span class="tab-label">Nuzlol</span><span class="tab-meta">Desafío</span></button>
+            <button class="tab-btn" onclick="switchMode(0)"><span class="tab-label">{{ t('Flex') }}</span><span class="tab-meta">{{ t('Historial 5v5') }}</span></button>
+            <button class="tab-btn active" onclick="switchMode(1)"><span class="tab-label">{{ t('Nuzlol') }}</span><span class="tab-meta">{{ t('Desafío') }}</span></button>
         {% endif %}
         <button class="tab-btn {% if is_retoq %}active{% endif %}" onclick="switchMode(2)">
             <span class="tab-label">{{ 'Reto-Q' if is_retoq else 'Solo/Duo' }}</span><span class="tab-meta">{{ 'Historial del reto' if is_retoq else 'Historial Solo/Duo' }}</span>
@@ -139,35 +140,63 @@
 
                 {% if is_game_over %}
                     <div class="game-over-panel">
-                        <h1 class="title-defeat">NUZLOCKE FALLIDO</h1>
-                        <p class="text-defeat-desc">Todos tus campeones han caído.</p>
+                        <h1 class="title-defeat">{{ t('NUZLOCKE FALLIDO') }}</h1>
+                        <p class="text-defeat-desc">{{ t('Todos tus campeones han caído.') }}</p>
                         {% if is_owner %}
-                            <button class="btn-restart" onclick="resetNuzlocke()">REINICIAR</button>
+                            <button class="btn-restart" onclick="resetNuzlocke()">{{ t('REINICIAR') }}</button>
                         {% endif %}
                     </div>
                 {% else %}
                     <div style="margin-bottom: 20px;">
-                        <h2 class="challenge-title">DESAFÍO EN CURSO</h2>
-                        {% if nuzlocke.is_paused %}<div class="paused-note"><i class="fa-solid fa-pause" aria-hidden="true"></i> Radar en pausa: las partidas Flex y Ranked 5s no cuentan.</div>{% endif %}
+                        <h2 class="challenge-title">{{ t('DESAFÍO EN CURSO') }}</h2>
+                        {% if nuzlocke.is_paused %}<div class="paused-note"><i class="fa-solid fa-pause" aria-hidden="true"></i> {{ t('Radar en pausa: las partidas Flex y Ranked 5s no cuentan.') }}</div>{% endif %}
                         {% if is_owner %}
                             {% if nuzlocke.reward_division %}
                                 <button type="button" class="reward-card reward-division" onclick="openRoulette()">
                                     <span class="reward-icon"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i></span>
-                                    <span class="reward-text"><strong>¡Subiste de división!</strong><span>Tienes un giro de ruleta esperándote.</span></span>
-                                    <span class="reward-cta">Girar <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+                                    <span class="reward-text"><strong>{{ t('¡Subiste de división!') }}</strong><span>{{ t('Tienes un giro de ruleta esperándote.') }}</span></span>
+                                    <span class="reward-cta">{{ t('Girar') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
                                 </button>
                             {% endif %}
                             {% if nuzlocke.reward_tier %}
                                 <button type="button" class="reward-card reward-tier" onclick="handleTierReward()">
                                     <span class="reward-icon"><i class="fa-solid fa-crown" aria-hidden="true"></i></span>
-                                    <span class="reward-text"><strong>¡Subiste de rango!</strong>
-                                        <span>{{ 'Elige un campeón nuevo para tu equipo.' if all_alive else 'Puedes revivir a un campeón caído: usa REVIVIR abajo.' }}</span></span>
-                                    {% if all_alive %}<span class="reward-cta">Elegir <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>{% endif %}
+                                    <span class="reward-text"><strong>{{ t('¡Subiste de rango!') }}</strong>
+                                        <span>{{ t('Elige un campeón nuevo para tu equipo.') if all_alive else t('Puedes revivir a un campeón caído: usa REVIVIR abajo.') }}</span></span>
+                                    {% if all_alive %}<span class="reward-cta">{{ t('Elegir') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>{% endif %}
                                 </button>
                             {% endif %}
                         {% endif %}
+                        {% set nr = nuzlocke.next_reward %}
+                        {% if nr %}
+                        <div class="next-reward" data-kind="{{ nr.kind }}">
+                            <div class="next-reward-head">
+                                <span class="next-reward-icon"><i class="fa-solid {{ 'fa-dice-d20' if nr.kind == 'division' else 'fa-crown' }}" aria-hidden="true"></i></span>
+                                <span class="next-reward-copy">
+                                    <span class="next-reward-label">{{ t('Próxima recompensa') }} · {{ t('Ruleta') if nr.kind == 'division' else t('Revivir o reclutar') }}</span>
+                                    {% if nr.kind == 'placement' %}
+                                        <strong>{{ t('Terminá tus partidas de clasificación Flex') }}</strong>
+                                    {% else %}
+                                        <strong>{{ t('Llegá a {rank} en Flex', rank=nr.target) }}</strong>
+                                    {% endif %}
+                                </span>
+                                {% if nr.lp_left is not none %}<span class="next-reward-lp"><b>{{ nr.lp_left }}</b> LP</span>{% endif %}
+                            </div>
+                            {% if nr.kind != 'placement' %}
+                            <div class="next-reward-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ nr.progress }}"
+                                 aria-label="{{ t('Progreso hacia {rank}', rank=nr.target) }}">
+                                <span style="--p: {{ nr.progress }}%"></span>
+                            </div>
+                            {% if nr.behind_lp %}
+                            <p class="next-reward-note">{{ t('Bajaste de tu mejor rango ({best}). Recuperarlo no da premio: la recompensa llega al superarlo.', best=nr.best) }}</p>
+                            {% else %}
+                            <p class="next-reward-note">{{ t('La recompensa llega solo al superar tu mejor rango Flex del desafío ({best}).', best=nr.best) }}</p>
+                            {% endif %}
+                            {% endif %}
+                        </div>
+                        {% endif %}
                         <div class="lane-badge">
-                            <span class="text-muted-gold">LÍNEA:</span> 
+                            <span class="text-muted-gold">{{ t('LÍNEA:') }}</span> 
                             <span class="text-white-bold">{{ nuzlocke.lane }}</span>
                         </div>
                     </div>
@@ -185,13 +214,13 @@
                                 </a>
                             </div>
                         
-                            <p style="color: #f0e6d2; margin-top: 8px; font-weight: bold; font-size: 0.8em; text-align: center; white-space: nowrap;">
+                            <p style="color: var(--ink); margin-top: 8px; font-weight: bold; font-size: 0.8em; text-align: center; white-space: nowrap;">
                                 {{ champ.champion_id }}
                             </p>
                         
                             {% if is_owner and not champ.is_alive and nuzlocke.reward_tier %}
                                 <button class="btn-revive-action" onclick="useRevive({{ champ.champion_id|tojson|forceescape }})">
-                                    REVIVIR
+                                    {{ t('REVIVIR') }}
                                 </button>
                             {% endif %}
                         </div>
@@ -202,16 +231,37 @@
                             <div class="add-slot-container" onclick="openManualRecruit()" style="margin: 0;">
                                 <div class="add-slot-circle"><span class="add-slot-text">+</span></div>
                             </div>
-                            <p style="color: #2deb90; margin-top: 8px; font-weight: bold; font-size: 0.8em; text-align: center;">RECLUTAR</p>
+                            <p style="color: var(--green); margin-top: 8px; font-weight: bold; font-size: 0.8em; text-align: center;">{{ t('RECLUTAR') }}</p>
                         </div>
                         {% endif %}
 
                     {% endif %}</div>
 
+                {% if nuzlocke.graveyard %}
+                <section class="graveyard" aria-labelledby="graveyard-title">
+                    <header class="history-head">
+                        <h3 class="history-title" id="graveyard-title"><i class="fa-solid fa-skull" aria-hidden="true"></i> {{ t('Cementerio') }}</h3>
+                        <span class="history-sub">{{ t('Cada campeón caído y la partida que se lo llevó') }}</span>
+                    </header>
+                    <ol class="graveyard-list">
+                        {% for g in nuzlocke.graveyard %}
+                        <li class="grave">
+                            <img src="{{ g.img }}" alt="" class="grave-img">
+                            <span class="grave-text">
+                                <strong>{{ g.champion }}</strong>
+                                <span>{% if g.kda %}{{ t('Cayó con {kda}', kda=g.kda) }}{% else %}{{ t('Caído') }}{% endif %}{% if g.revives %} · {{ t('revivido {n} vez', n=g.revives) if g.revives == 1 else t('revivido {n} veces', n=g.revives) }}{% endif %}</span>
+                            </span>
+                            {% if g.match_id %}<a class="grave-link" href="{{ url_for('main.match_detail', match_id=g.match_id) }}">{{ t('Ver partida') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>{% endif %}
+                        </li>
+                        {% endfor %}
+                    </ol>
+                </section>
+                {% endif %}
+
                 <div class="history-block">
                     <header class="history-head">
-                        <h3 class="history-title">Partidas del desafío</h3>
-                        <span class="history-sub">Flex con tu equipo Nuzlocke</span>
+                        <h3 class="history-title">{{ t('Partidas del desafío') }}</h3>
+                        <span class="history-sub">{{ t('Flex con tu equipo Nuzlocke') }}</span>
                     </header>
                     <div id="match-list-container" class="match-list">
                         {% if nuzlocke_matches %}
@@ -219,12 +269,12 @@
                                 {% include 'partials/match_card.html' %}
                             {% endfor %}
                         {% else %}
-                            <div class="empty-msg">No se encontraron partidas recientes en Flex.</div>
+                            <div class="empty-msg">{{ t('No se encontraron partidas recientes en Flex.') }}</div>
                         {% endif %}
                     </div>
                     {% if has_more_history %}
                     <div style="text-align: center; margin-top: 20px;">
-                        <button id="btn-load-more" onclick="loadMoreHistory()" class="btn-load-more">▼ VER MÁS ANTIGUAS</button>
+                        <button id="btn-load-more" onclick="loadMoreHistory()" class="btn-load-more">{{ t('▼ VER MÁS ANTIGUAS') }}</button>
                     </div>
                     {% endif %}
                 </div>
@@ -233,16 +283,16 @@
         {% else %}
             {% if is_owner %}
             <div id="nuzlol-setup-container" class="nuzlol-setup" style="text-align: center; margin-top: 20px;">
-                <h3 style="color: #f0e6d2;">Iniciar Desafío Nuzlol</h3>
+                <h3 style="color: var(--ink);">{{ t('Iniciar Desafío Nuzlol') }}</h3>
                 <div class="lane-selector" style="margin: 20px 0;">
-                    <label for="lane-select" style="color: #c8aa6e; margin-right: 10px;">Línea:</label>
-                    <select id="lane-select" onchange="updateChampionPool()" style="padding: 5px; background: #1e2328; color: white; border: 1px solid #c8aa6e;">
-                        <option value="" disabled selected>Elige una línea...</option>
-                        <option value="TOP">Top</option>
-                        <option value="JUNGLE">Jungla</option>
-                        <option value="MIDDLE">Mid</option>
-                        <option value="BOTTOM">ADC</option>
-                        <option value="SUPPORT">Soporte</option>
+                    <label for="lane-select" style="color: var(--gold); margin-right: 10px;">{{ t('Línea:') }}</label>
+                    <select id="lane-select" onchange="updateChampionPool()" style="padding: 5px; background: var(--s3); color: white; border: 1px solid var(--gold);">
+                        <option value="" disabled selected>{{ t('Elige una línea...') }}</option>
+                        <option value="TOP">{{ t('Top') }}</option>
+                        <option value="JUNGLE">{{ t('Jungla') }}</option>
+                        <option value="MIDDLE">{{ t('Mid') }}</option>
+                        <option value="BOTTOM">{{ t('ADC') }}</option>
+                        <option value="SUPPORT">{{ t('Soporte') }}</option>
                     </select>
                 </div>
                 <div class="champion-slots-container" style="display: flex; justify-content: center; gap: 15px; margin-bottom: 30px;">
@@ -254,7 +304,7 @@
                     </div>
                     {% endfor %}
                 </div>
-                <button id="btn-start-nuzlol" class="btn-nuzlol" onclick="saveNuzlol()" disabled style="background: #c8aa6e; color: #0f1216; padding: 10px 20px; border: none; font-weight: bold; cursor: pointer; opacity: 0.5;">FALTAN 6 CAMPEONES</button>
+                <button id="btn-start-nuzlol" class="btn-nuzlol" onclick="saveNuzlol()" disabled style="background: var(--gold); color: var(--s0); padding: 10px 20px; border: none; font-weight: bold; cursor: pointer; opacity: 0.5;">{{ t('FALTAN 6 CAMPEONES') }}</button>
             </div>
             {% endif %}
         {% endif %}
@@ -270,25 +320,27 @@
 <div id="roulette-modal" class="roulette-overlay" role="dialog" aria-modal="true" aria-labelledby="roulette-title">
     <div class="roulette-splash" id="roulette-splash" aria-hidden="true"></div>
     <div class="roulette-stage" id="roulette-stage">
-        <button type="button" class="roulette-close" onclick="closeModal()" aria-label="Cerrar la ruleta"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-        <h2 class="roulette-title" id="roulette-title">Ruleta de división</h2>
-        <p class="roulette-lead" id="roulette-lead">Subiste de división. Gira para sumar un campeón de tu línea a tu equipo.</p>
+        <button type="button" class="roulette-close" onclick="closeModal()" aria-label="{{ t('Cerrar la ruleta') }}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        <p class="roulette-eyebrow">{{ t('Recompensa') }}</p>
+        <h2 class="roulette-title" id="roulette-title">{{ t('Ruleta de división') }}</h2>
+        <p class="roulette-lead" id="roulette-lead">{{ t('Subiste de división. Gira para sumar un campeón de tu línea a tu equipo.') }}</p>
 
         <div class="roulette-reel" id="roulette-reel">
             <div class="roulette-track" id="roulette-track"></div>
             <div class="roulette-window" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
             <div class="roulette-needle" id="roulette-needle" aria-hidden="true"></div>
             <div class="roulette-idle" id="roulette-idle"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i></div>
+            <div class="roulette-sparks" id="roulette-sparks" aria-hidden="true"></div>
         </div>
 
         <p class="roulette-result" id="roulette-result" aria-live="polite"></p>
 
         <div class="roulette-actions">
-            <button id="btn-spin" class="btn-roulette btn-start" onclick="spinRoulette()"><i class="fa-solid fa-rotate" aria-hidden="true"></i>Girar</button>
-            <button id="btn-add" class="btn-roulette btn-add" onclick="confirmRouletteAdd()"><i class="fa-solid fa-plus" aria-hidden="true"></i>Añadir a mi equipo</button>
-            <button id="btn-roll" class="btn-roulette btn-roll" onclick="startGamble()"><i class="fa-solid fa-dice" aria-hidden="true"></i>Doble o nada</button>
+            <button id="btn-spin" class="btn-roulette btn-start" onclick="spinRoulette()"><i class="fa-solid fa-rotate" aria-hidden="true"></i>{{ t('Girar') }}</button>
+            <button id="btn-add" class="btn-roulette btn-add" onclick="confirmRouletteAdd()"><i class="fa-solid fa-plus" aria-hidden="true"></i>{{ t('Añadir a mi equipo') }}</button>
+            <button id="btn-roll" class="btn-roulette btn-roll" onclick="startGamble()"><i class="fa-solid fa-dice" aria-hidden="true"></i>{{ t('Doble o nada') }}</button>
         </div>
-        <p class="roulette-hint" id="roulette-hint" hidden>Doble o nada: si sale SÍ, vuelves a girar y te quedas con otro campeón más. Si sale NO, pierdes este premio.</p>
+        <p class="roulette-hint" id="roulette-hint" hidden>{{ t('Doble o nada: si sale SÍ, vuelves a girar y te quedas con otro campeón más. Si sale NO, pierdes este premio.') }}</p>
     </div>
 </div>
 
@@ -296,10 +348,10 @@
     <div class="picker" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <header class="picker-head">
             <div>
-                <p class="picker-eyebrow" id="picker-eyebrow">Nuzlocke</p>
-                <h4 class="picker-title" id="modal-title">Elegí un campeón</h4>
+                <p class="picker-eyebrow" id="picker-eyebrow">{{ t('Nuzlocke') }}</p>
+                <h4 class="picker-title" id="modal-title">{{ t('Elegí un campeón') }}</h4>
             </div>
-            <button type="button" class="picker-close" onclick="closeModal()" aria-label="Cerrar">&times;</button>
+            <button type="button" class="picker-close" onclick="closeModal()" aria-label="{{ t('Cerrar') }}">&times;</button>
         </header>
 
         <div class="picker-team" id="picker-team"></div>
@@ -307,7 +359,7 @@
         <div class="picker-tools">
             <label class="picker-search">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                <input type="search" id="champ-search-input" placeholder="Buscar campeón..." autocomplete="off" oninput="filterChampions()">
+                <input type="search" id="champ-search-input" placeholder="{{ t('Buscar campeón...') }}" autocomplete="off" oninput="filterChampions()">
             </label>
             <div class="picker-chips" id="picker-chips"></div>
         </div>
@@ -315,19 +367,19 @@
         <div id="champion-grid-scroll-area" class="picker-scroll">
             <p class="picker-count" id="picker-count"></p>
             <div id="champion-grid" class="picker-grid"></div>
-            <p class="picker-empty" id="picker-empty" hidden>Ningún campeón coincide con la búsqueda.</p>
+            <p class="picker-empty" id="picker-empty" hidden>{{ t('Ningún campeón coincide con la búsqueda.') }}</p>
         </div>
     </div>
 </div>
 
 <div id="confirm-modal" class="modal-overlay" style="z-index: 30000;">
     <div class="modal-lol-container" style="width: min(400px, 95vw); min-height: auto;">
-        <div class="modal-header"><h4 id="confirm-title" style="margin:0; color:#c8aa6e;">CONFIRMACIÓN</h4></div>
+        <div class="modal-header"><h4 id="confirm-title" style="margin:0; color: var(--gold);">{{ t('CONFIRMACIÓN') }}</h4></div>
         <div class="confirm-content">
-            <p id="confirm-message" style="color: #f0e6d2; font-size: 1.1em;">¿Estás seguro?</p>
+            <p id="confirm-message" style="color: var(--ink); font-size: 1.1em;">{{ t('¿Estás seguro?') }}</p>
             <div class="confirm-btns">
-                <button id="btn-confirm-yes" class="btn-lol-confirm">ACEPTAR</button>
-                <button id="btn-confirm-no" class="btn-lol-cancel" onclick="closeConfirm()">CANCELAR</button>
+                <button id="btn-confirm-yes" class="btn-lol-confirm">{{ t('ACEPTAR') }}</button>
+                <button id="btn-confirm-no" class="btn-lol-cancel" onclick="closeConfirm()">{{ t('CANCELAR') }}</button>
             </div>
         </div>
     </div>
@@ -342,7 +394,7 @@
     var ddragonVersion = {{ ddragon_version|tojson }};
     var profileUserId = {{ user.id }};
     // The page container has a backdrop-filter, which would trap position:fixed overlays inside it.
-    ['roulette-modal', 'champ-modal'].forEach(id => { const m = document.getElementById(id); if (m) document.body.appendChild(m); });
+    ['roulette-modal', 'champ-modal', 'confirm-modal'].forEach(id => { const m = document.getElementById(id); if (m) document.body.appendChild(m); });
     var rouletteItems = [];
     var winnerData = null;
     var winnerIndex = 0;
@@ -458,7 +510,7 @@
     // --- FUNCIONES ORIGINALES (RULETA, SETUP, ETC) ---
     function handleTierReward() {
         if (areAllAlive) openManualRecruit();
-        else showToast('Tienes campeones muertos. Usa los botones de REVIVIR.', 'error');
+        else showToast(T('Tienes campeones muertos. Usa los botones de REVIVIR.'), 'error');
     }
     // ---- Roulette -------------------------------------------------------
     const PITCH = 140;  // 120px card + 20px gap
@@ -476,6 +528,7 @@
         stage.classList.remove('is-won', 'is-lost', 'is-spinning', 'is-gamble');
         $r('roulette-splash').classList.remove('is-shown');
         $r('roulette-result').innerHTML = '';
+        $r('roulette-sparks').innerHTML = '';
         $r('roulette-idle').hidden = false;
         $r('roulette-track').innerHTML = '';
         $r('roulette-track').style.transform = `translateX(${rouletteCenter()}px)`;
@@ -485,7 +538,7 @@
         const modal = $r('roulette-modal');
         modal.style.display = 'flex';
         requestAnimationFrame(() => modal.classList.add('is-open'));
-        resetStage('Subiste de división. Gira para sumar un campeón de tu línea a tu equipo.');
+        resetStage(T('Subiste de división. Gira para sumar un campeón de tu línea a tu equipo.'));
         setButtons(true, false, false);
         $r('btn-spin').focus();
     }
@@ -530,6 +583,16 @@
         });
     }
 
+    /** A ring of embers bursting out of the winning card. */
+    function burstSparks() {
+        const box = $r('roulette-sparks');
+        if (calm()) { box.innerHTML = ''; return; }
+        box.innerHTML = Array.from({length: 26}, (_, i) => {
+            const a = (i / 26) * Math.PI * 2 + Math.random() * 0.3;
+            const d = 110 + Math.random() * 140;
+            return `<i style="--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d * 0.5).toFixed(0)}px;--s:${(0.6 + Math.random() * 0.9).toFixed(2)};--t:${(0.7 + Math.random() * 0.6).toFixed(2)}s"></i>`;
+        }).join('');
+    }
     function spinRoulette() {
         setButtons(false, false, false);
         postJSON('/nuzlocke/roulette/spin').then(data => {
@@ -547,7 +610,8 @@
                 $r('roulette-splash').style.backgroundImage = `url("${splashUrl}")`;
                 $r('roulette-splash').classList.add('is-shown');
                 $r('roulette-stage').classList.add('is-won');
-                $r('roulette-result').innerHTML = `Te salió <strong>${esc(winnerData.id)}</strong>`;
+                burstSparks();
+                $r('roulette-result').innerHTML = T('Te salió {c}', {c: `<strong>${esc(winnerData.id)}</strong>`});
                 setButtons(false, true, true);
                 $r('btn-add').focus();
             });
@@ -562,30 +626,30 @@
         });
     }
     function startGamble() {
-        showConfirm('¿Seguro que quieres arriesgar? Si sale NO, pierdes el premio.', function () {
+        showConfirm(T('¿Seguro que quieres arriesgar? Si sale NO, pierdes el premio.'), function () {
             setButtons(false, false, false);
             postJSON('/nuzlocke/roulette/gamble').then(resp => {
                 if (!resp.success) { showToast(resp.message, 'error'); setButtons(false, true, true); return; }
                 const result = resp.result;
                 const at = 40;
-                resetStage('Doble o nada: SÍ te da otro giro, NO se lleva el premio.');
+                resetStage(T('Doble o nada: SÍ te da otro giro, NO se lleva el premio.'));
                 $r('roulette-stage').classList.add('is-gamble');
                 $r('roulette-idle').hidden = true;
                 const cards = [];
                 for (let i = 0; i < 56; i++) {
                     const yes = i === at ? result === 'YES' : i % 2 === 0;
                     cards.push(`<div class="roulette-card yes-no-card ${yes ? 'res-yes' : 'res-no'}">
-                        <i class="fa-solid ${yes ? 'fa-check' : 'fa-xmark'}" aria-hidden="true"></i><span>${yes ? 'SÍ' : 'NO'}</span></div>`);
+                        <i class="fa-solid ${yes ? 'fa-check' : 'fa-xmark'}" aria-hidden="true"></i><span>${yes ? T('SÍ') : 'NO'}</span></div>`);
                 }
                 $r('roulette-track').innerHTML = cards.join('');
                 runReel(at, 4200).then(() => {
                     if (result === 'YES') {
                         $r('roulette-stage').classList.add('is-won');
-                        $r('roulette-result').innerHTML = '<strong>¡SÍ!</strong> Vuelves a girar…';
+                        $r('roulette-result').innerHTML = `<strong>${T('¡SÍ!')}</strong> ${T('Vuelves a girar…')}`;
                         setTimeout(spinRoulette, 1600);
                     } else {
                         $r('roulette-stage').classList.add('is-lost');
-                        $r('roulette-result').innerHTML = '<strong>NO.</strong> El premio se perdió.';
+                        $r('roulette-result').innerHTML = `<strong>NO.</strong> ${T('El premio se perdió.')}`;
                         setTimeout(() => window.location.reload(), 2200);
                     }
                 });
@@ -593,11 +657,11 @@
         });
     }
     var lanePools = {{ lane_pools|tojson }};
-    var laneNames = { TOP: 'Top', JUNGLE: 'Jungla', MIDDLE: 'Mid', BOTTOM: 'ADC', SUPPORT: 'Soporte' };
+    var laneNames = { TOP: 'Top', JUNGLE: T('Jungla'), MIDDLE: 'Mid', BOTTOM: 'ADC', SUPPORT: T('Soporte') };
     var pickerFilter = 'ALL';
     var pickerChips = [
-        ['ALL', 'Todos'], ['LANE', 'Tu línea'], ['Fighter', 'Luchador'], ['Tank', 'Tanque'],
-        ['Mage', 'Mago'], ['Assassin', 'Asesino'], ['Marksman', 'Tirador'], ['Support', 'Apoyo']
+        ['ALL', T('Todos')], ['LANE', T('Tu línea')], ['Fighter', T('Luchador')], ['Tank', T('Tanque')],
+        ['Mage', T('Mago')], ['Assassin', T('Asesino')], ['Marksman', T('Tirador')], ['Support', T('Apoyo')]
     ];
     function champImg(file) { return "https://ddragon.leagueoflegends.com/cdn/" + ddragonVersion + "/img/champion/" + file; }
     function currentLane() {
@@ -626,7 +690,7 @@
             var b = document.createElement('button');
             b.type = 'button';
             b.className = 'picker-chip' + (pickerFilter === c[0] ? ' is-active' : '');
-            b.textContent = c[0] === 'LANE' ? (laneNames[lane] || 'Tu línea') : c[1];
+            b.textContent = c[0] === 'LANE' ? (laneNames[lane] || T('Tu línea')) : c[1];
             b.onclick = function () { pickerFilter = c[0]; renderPickerChips(); filterChampions(); };
             box.appendChild(b);
         });
@@ -648,7 +712,7 @@
     }
     function openManualRecruit() {
         mode = "MANUAL_RECRUIT";
-        openPicker('Premio de rango', 'Reclutá un campeón');
+        openPicker(T('Premio de rango'), T('Reclutá un campeón'));
     }
     function openChampSelector(slotNum) {
         mode = "SETUP";
@@ -661,7 +725,7 @@
                 if (val) selectedChamps.add(val);
             }
         }
-        openPicker('Nuzlocke · ' + (laneNames[currentLane()] || ''), 'Campeón ' + slotNum + ' de 6');
+        openPicker('Nuzlocke · ' + (laneNames[currentLane()] || ''), T('Campeón {n} de 6', {n: slotNum}));
     }
     function renderChampionGrid(list) {
         var grid = document.getElementById('champion-grid');
@@ -675,7 +739,7 @@
             b.disabled = taken;
             b.title = taken ? champ.name + ' ya está en tu equipo' : champ.name;
             b.innerHTML = '<span class="picker-champ-frame"><img loading="lazy" alt="" src="' + esc(champImg(champ.image.full)) + '">'
-                + (taken ? '<span class="picker-champ-badge">En equipo</span>' : '') + '</span>'
+                + (taken ? '<span class="picker-champ-badge">' + T('En equipo') + '</span>' : '') + '</span>'
                 + '<span class="picker-champ-name">' + esc(champ.name) + '</span>';
             if (!taken) { b.onclick = function () { selectChamp(champ.id); }; available++; }
             grid.appendChild(b);
@@ -704,7 +768,7 @@
     });
     function selectChamp(champId) {
         if (mode === "MANUAL_RECRUIT") {
-            showConfirm("¿Quieres reclutar a " + champId + "?", function() {
+            showConfirm(T('¿Quieres reclutar a {c}?', {c: champId}), function() {
                 postJSON('/nuzlocke/recruit', { champion_id: champId })
                     .then(d => { if(d.success) window.location.reload(); else showToast(d.message, 'error'); });
             });
@@ -750,14 +814,14 @@ function checkCompletion() {
             btn.disabled = false;
             btn.style.opacity = "1";
             btn.style.cursor = "pointer";
-            btn.innerText = "CONFIRMAR EQUIPO"; // Cambiamos el texto
-            btn.style.boxShadow = "0 0 15px #c8aa6e"; // Le damos brillo dorado
+            btn.innerText = T('CONFIRMAR EQUIPO');
+            btn.style.boxShadow = "0 0 15px var(--gold)"; // Le damos brillo dorado
         } else {
             // --- CASO: FALTAN CAMPEONES ---
             btn.disabled = true;
             btn.style.opacity = "0.5";
             btn.style.cursor = "not-allowed";
-            btn.innerText = "FALTAN " + missing + " CAMPEONES"; // Mostramos cuántos faltan
+            btn.innerText = T('FALTAN {n} CAMPEONES', {n: missing});
             btn.style.boxShadow = "none";
         }
     }
@@ -776,16 +840,16 @@ function checkCompletion() {
         postJSON('/nuzlocke/start', {lane: l, champions: c})
             .then(d => { if(d.success) window.location.reload(); else showToast(d.message, 'error'); });
     }
-    function resetNuzlocke() { showConfirm("¿Estás seguro de REINICIAR el Nuzlocke? Perderás el progreso actual.", function() { postJSON('/nuzlocke/reset').then(() => window.location.reload()); }); }
+    function resetNuzlocke() { showConfirm(T('¿Estás seguro de REINICIAR el Nuzlocke? Perderás el progreso actual.'), function() { postJSON('/nuzlocke/reset').then(() => window.location.reload()); }); }
     function useRevive(id) {
-        showConfirm("¿Gastar el premio de Rango para REVIVIR a " + id + "?", function() {
+        showConfirm(T('¿Gastar el premio de Rango para REVIVIR a {c}?', {c: id}), function() {
             postJSON('/nuzlocke/revive', {champion_id: id}).then(d => { if(d.success) window.location.reload(); else showToast(d.message, 'error'); });
         });
     }
     var historyPage = 1;
     function loadMoreHistory() {
         var btn = document.getElementById('btn-load-more');
-        btn.innerText = "Cargando...";
+        btn.innerText = T('Cargando...');
         fetch('/nuzlocke/history/' + profileUserId + '/' + historyPage).then(res => res.json()).then(data => {
             if (data.html) {
                 document.getElementById('match-list-container').insertAdjacentHTML('beforeend', data.html);
@@ -793,7 +857,7 @@ function checkCompletion() {
                 btn.innerText = "▼ VER MÁS ANTIGUAS";
             }
             if (!data.has_more) btn.style.display = 'none'; 
-        }).catch(err => { console.error(err); btn.innerText = "Error al cargar"; });
+        }).catch(err => { console.error(err); btn.innerText = T('Error al cargar'); });
     }
 </script>
 {% endblock %}

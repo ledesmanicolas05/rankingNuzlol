@@ -27,6 +27,7 @@ class RegistrationForm(FlaskForm):
 
 
 class ChangePasswordForm(FlaskForm):
+    current_password = PasswordField('Contraseña actual', validators=[DataRequired('Escribe tu contraseña actual.')])
     new_password = PasswordField('Nueva contraseña', validators=[
         DataRequired(), Length(min=6, message='Mínimo 6 caracteres.')])
     confirm_password = PasswordField('Confirmar contraseña', validators=[

@@ -46,6 +46,9 @@ class User(UserMixin, db.Model):
     profile_border = db.Column(db.String(100), default='none')
     # Personal settings (motto, favourite champion, motion, ranking tab, glow): see app/prefs.py.
     prefs_json = db.Column(db.Text, default='{}', server_default='{}', nullable=False)
+    # Login throttling: consecutive wrong passwords and the lock they trigger.
+    failed_logins = db.Column(db.Integer, default=0, server_default='0', nullable=False)
+    locked_until = db.Column(db.DateTime)
 
     solo_stats = db.relationship('SoloStats', backref='user', uselist=False, cascade='all, delete-orphan')
     profile_cache = db.relationship('ProfileCache', backref='user', uselist=False, cascade='all, delete-orphan')
@@ -160,6 +163,29 @@ class NuzlockeRun(db.Model):
     reward_tier = db.Column(db.Boolean, default=False, nullable=False)
     # Champion the roulette landed on, kept on the server so it cannot be re-spun until accepted.
     roulette_pending = db.Column(db.String(30))
+    # Pause history as JSON [[start_ms, end_ms or null], ...]. A game is ignored only if it
+    # ended inside a window, so pausing after a loss no longer saves the champion.
+    pause_windows = db.Column(db.Text, default='[]', server_default='[]', nullable=False)
+
+    def _windows(self):
+        try:
+            return json.loads(self.pause_windows or '[]')
+        except ValueError:
+            return []
+
+    def set_paused(self, paused, now_ms=None):
+        now_ms = now_ms if now_ms is not None else to_ms(utcnow())
+        windows = self._windows()
+        if paused and not self.is_paused:
+            windows.append([now_ms, None])
+        elif not paused and self.is_paused:
+            if windows and windows[-1][1] is None:
+                windows[-1][1] = now_ms
+        self.is_paused = paused
+        self.pause_windows = json.dumps(windows)
+
+    def was_paused_at(self, ms):
+        return any(start <= ms and (end is None or ms < end) for start, end in self._windows())
 
     champions = db.relationship('NuzlockeChampion', backref='run', lazy='dynamic', cascade='all, delete-orphan',
                                 order_by='NuzlockeChampion.position_slot')

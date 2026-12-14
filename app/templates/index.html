@@ -1,22 +1,22 @@
 {% extends "base.html" %}
 
-{% block title %}Ranking - LoL Nuzlocke{% endblock %}
+{% block title %}{{ t('Ranking') }} · rankingNuzlol{% endblock %}
 
 {% block content %}
 <header class="rank-hero">
     <div>
-        <h1 class="rank-hero-title">Ranking del grupo</h1>
-        <p class="rank-hero-lead">Rangos reales de Riot, el desafío Nuzlocke y quién está jugando ahora. Se actualiza solo cada 30 segundos.</p>
+        <h1 class="rank-hero-title"><span>{{ t('Ranking') }}</span> <em>{{ t('del grupo') }}</em></h1>
+        <p class="rank-hero-lead">{{ t('Rangos reales de Riot, el desafío Nuzlocke y quién está jugando ahora. Se actualiza solo cada 30 segundos.') }}</p>
     </div>
     <div class="rank-stats" aria-live="polite">
-        <div class="rank-stat"><span class="rank-stat-value" data-stat="players">–</span><span class="rank-stat-label">Invocadores</span></div>
-        <div class="rank-stat rank-stat-live"><span class="rank-stat-value" data-stat="live">–</span><span class="rank-stat-label">En partida</span></div>
-        <div class="rank-stat"><span class="rank-stat-value" data-stat="alive">–</span><span class="rank-stat-label">Nuzlockes vivos</span></div>
+        <div class="rank-stat"><span class="rank-stat-value" data-stat="players">–</span><span class="rank-stat-label">{{ t('Invocadores') }}</span></div>
+        <div class="rank-stat rank-stat-live"><span class="rank-stat-value" data-stat="live">–</span><span class="rank-stat-label">{{ t('En partida') }}</span></div>
+        <div class="rank-stat"><span class="rank-stat-value" data-stat="alive">–</span><span class="rank-stat-label">{{ t('Nuzlockes vivos') }}</span></div>
     </div>
 </header>
 <section class="ranking-container">
     <div class="rank-toolbar">
-        <div class="seg-tabs" role="tablist" aria-label="Tipo de ranking">
+        <div class="seg-tabs" role="tablist" aria-label="{{ t('Tipo de ranking') }}">
             {% for key, label, icon in [('NUZLOL', 'Nuzlol', 'fa-dice'), ('SOLO', 'Solo/Duo', 'fa-user'), ('FLEX', 'Flex', 'fa-users')] %}
             <button class="rank-tab-btn {{ 'active' if key == start_tab }}" data-tab="{{ key }}" role="tab"
                     aria-selected="{{ 'true' if key == start_tab else 'false' }}" {% if key != start_tab %}tabindex="-1"{% endif %}>
@@ -26,12 +26,12 @@
         </div>
         <label class="rank-filter">
             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-            <input type="search" placeholder="Filtrar por nombre" id="table-filter" aria-label="Filtrar jugadores por nombre" autocomplete="off" spellcheck="false">
+            <input type="search" placeholder="{{ t('Filtrar por nombre') }}" id="table-filter" aria-label="{{ t('Filtrar jugadores por nombre') }}" autocomplete="off" spellcheck="false">
             <span class="rank-filter-count" id="filter-count" aria-live="polite"></span>
         </label>
     </div>
 
-    <ol class="podium" id="podium" aria-label="Podio"></ol>
+    <ol class="podium" id="podium" aria-label="{{ t('Podio') }}"></ol>
 
     <div class="table-scroll-wrapper">
         <table class="ranking-table">
@@ -42,8 +42,17 @@
 
     <div id="loading" class="loading-spinner">
         <div class="spinner"></div>
-        <p>Cargando datos...</p>
+        <p>{{ t('Cargando datos...') }}</p>
     </div>
+
+    <section class="feed" aria-labelledby="feed-title">
+        <header class="feed-head">
+            <h2 id="feed-title">{{ t('Movimientos del Nuzlocke') }}</h2>
+            <span>{{ t('Caídas, victorias y desafíos nuevos del grupo') }}</span>
+        </header>
+        <ol class="feed-list" id="feed-list" aria-live="polite"></ol>
+        <p class="feed-empty" id="feed-empty" hidden>{{ t('Todavía no hay movimientos. Cuando alguien juegue su Nuzlocke, aparece acá.') }}</p>
+    </section>
 </section>
 {% endblock %}
 
@@ -116,22 +125,76 @@
             renderStats(firstLoad);
             firstLoad = false;
         } catch (err) { console.error(err); }
+        fetchFeed();
+    }
+
+    // ---- Activity feed: champions that fell, wins, new runs ----------------
+    const seenFeed = new Set();
+    async function fetchFeed() {
+        try {
+            const r = await fetch('/api/feed');
+            if (r.ok) renderFeed(await r.json());
+        } catch (err) { console.error(err); }
+    }
+    function renderFeed(items) {
+        const list = document.getElementById('feed-list');
+        document.getElementById('feed-empty').hidden = items.length > 0;
+        const fresh = seenFeed.size > 0;  // animate only events that arrive after the first load
+        list.innerHTML = items.map(e => {
+            const id = `${e.kind}-${e.at}-${e.name}`;
+            const isNew = fresh && !seenFeed.has(id);
+            seenFeed.add(id);
+            const who = `<a href="${esc(e.url)}" class="feed-who">${esc(e.name)}</a>`;
+            const champ = e.champion ? `<strong>${esc(e.champion)}</strong>` : '';
+            let text, icon, meta = esc(e.ago);
+            if (e.kind === 'fell') {
+                icon = '<i class="fa-solid fa-skull" aria-hidden="true"></i>';
+                text = T('{p} perdió a {c}', {p: who, c: champ});
+                meta = `${esc(e.kda)} · ${meta}`;
+            } else if (e.kind === 'win') {
+                icon = '<i class="fa-solid fa-trophy" aria-hidden="true"></i>';
+                text = T('{p} ganó con {c}', {p: who, c: champ});
+                meta = `${esc(e.kda)}${e.points ? ` · +${e.points} ${T('pts')}` : ''} · ${meta}`;
+            } else {
+                icon = '<i class="fa-solid fa-flag" aria-hidden="true"></i>';
+                text = T('{p} empezó un Nuzlocke en {l}', {p: who, l: `<strong>${esc(e.lane)}</strong>`});
+            }
+            const img = e.img ? `<img src="${esc(e.img)}" alt="" class="feed-champ">` : '';
+            const tail = e.match_url ? `<a class="feed-match" href="${esc(e.match_url)}" aria-label="${esc(T('Ver partida'))}"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>` : '';
+            return `<li class="feed-item is-${e.kind}${isNew ? ' is-new' : ''}">
+                <span class="feed-icon">${icon}</span>${img}
+                <span class="feed-text"><span class="feed-line">${text}</span><span class="feed-meta">${meta}</span></span>${tail}</li>`;
+        }).join('');
     }
     fetchData();
     setInterval(fetchData, REFRESH_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchData(); });
 
+    /** Win-streak tier: 3+ heating up, 5+ on fire, 8+ glitch. */
+    function streakLevel(j) {
+        const n = j.streak || 0;
+        return n >= 8 ? 'glitch' : n >= 5 ? 'fire' : n >= 3 ? 'hot' : '';
+    }
+    function streakBadge(j) {
+        if (!streakLevel(j)) return '';
+        const lvl = streakLevel(j);
+        const label = T('{n} victorias seguidas', {n: j.streak});
+        const word = {hot: T('En racha'), fire: T('En llamas'), glitch: T('Imparable')}[lvl];
+        const icon = lvl === 'glitch' ? 'fa-bolt' : 'fa-fire';
+        return `<span class="streak-badge" title="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${icon}" aria-hidden="true"></i><b>${j.streak >= 15 ? '15+' : j.streak}</b><span class="streak-word">${word}</span></span>`;
+    }
     function playerCell(j) {
-        const live = j.is_live ? '<span class="live-dot" title="En partida"></span>' : '';
+        const live = j.is_live ? `<span class="live-dot" title="${T('En partida')}"></span>` : '';
+        const lvl = streakLevel(j);
         return `<td class="cell-player">
-            <a href="${esc(j.url)}" class="player-cell">
-                <img src="${esc(j.icon)}" class="player-avatar" alt="">
-                <span class="player-name">${esc(j.name)} <span class="player-tag">#${esc(j.tag)}</span>${live}</span>
+            <a href="${esc(j.url)}" class="player-cell${lvl ? ' streak-' + lvl : ''}">
+                <span class="streak-avatar"><img src="${esc(j.icon)}" class="player-avatar" alt=""></span>
+                <span class="player-name"><span class="streak-name" data-text="${esc(j.name)}">${esc(j.name)}</span> <span class="player-tag">#${esc(j.tag)}</span>${live}${streakBadge(j)}</span>
             </a></td>`;
     }
 
     function rankText(tier, rank) {
-        return tier === 'UNRANKED' ? '<span class="muted">Unranked</span>'
+        return tier === 'UNRANKED' ? `<span class="muted">${T('Sin rango')}</span>`
             : `${esc(tier)} <span class="muted">${esc(rank)}</span>`;
     }
 
@@ -148,7 +211,7 @@
     }
     const VIEWS = {
         NUZLOL: {
-            head: ['#', 'Jugador', 'Equipo', 'Victorias', 'Vivos', 'KDA', 'Estado'],
+            head: ['#', T('Jugador'), T('Equipo'), T('Victorias'), T('Vivos'), 'KDA', T('Estado')],
             // Wins decide; a tie in wins goes to alive champions; a tie there goes to KDA.
             sort: (a, b) => {
                 const A = a.nuzlocke, B = b.nuzlocke;
@@ -158,10 +221,10 @@
                 const nuz = j.nuzlocke;
                 const team = nuz.team.length
                     ? `<div class="team-grid">${nuz.team.map(c => `
-                        <a href="${esc(c.opgg_url)}" target="_blank" rel="noopener" title="Build de ${esc(c.name)} en OP.GG">
+                        <a href="${esc(c.opgg_url)}" target="_blank" rel="noopener" title="${esc(T('Build de {c} en OP.GG', {c: c.name}))}">
                             <img src="${esc(c.img)}" class="team-champ-img ${c.is_alive ? '' : 'dead'}" alt="${esc(c.name)}">
                         </a>`).join('')}</div>`
-                    : '<span class="muted">Sin equipo</span>';
+                    : `<span class="muted">${T('Sin equipo')}</span>`;
                 const statusClass = nuz.status === 'VIVO' ? 'status-alive-text' : 'status-dead-text';
                 return `<tr class="ranking-row">
                     <td class="cell-pos">${i + 1}</td>${playerCell(j)}
@@ -169,12 +232,12 @@
                     <td class="cell-center is-sorted"><span class="wins-text">${nuz.wins}</span></td>
                     <td class="cell-center">${aliveCell(nuz)}</td>
                     <td class="cell-center">${kdaCell(nuz)}</td>
-                    <td class="cell-center"><span class="${statusClass}">${esc(nuz.status)}</span></td>
+                    <td class="cell-center"><span class="${statusClass}">${esc(T(nuz.status))}</span></td>
                 </tr>`;
             }
         },
         SOLO: {
-            head: ['#', 'Jugador', 'Rango', 'LP', 'Winrate', 'Stats', 'Rol', 'Mains'],
+            head: ['#', T('Jugador'), T('Rango'), 'LP', 'Winrate', T('Stats'), T('Rol'), 'Mains'],
             sort: (a, b) => b.score - a.score,
             row: (j, i) => {
                 const good = j.winrate >= 50;
@@ -191,7 +254,7 @@
             }
         },
         FLEX: {
-            head: ['#', 'Jugador', 'Rango Flex', 'LP'],
+            head: ['#', T('Jugador'), T('Rango Flex'), 'LP'],
             sort: (a, b) => b.flex_score - a.flex_score,
             row: (j, i) => `<tr class="ranking-row">
                 <td class="cell-pos">${i + 1}</td>${playerCell(j)}
@@ -232,10 +295,10 @@
             const alive = n.status === 'VIVO';
             const kda = n.kda == null ? '—' : n.kda.toFixed(2);
             const vivos = n.team.length ? `${n.alive}/${n.team.length}` : '—';
-            const status = `<span class="${alive ? 'status-alive-text' : 'status-dead-text'}">${esc(n.status)}</span>`;
+            const status = `<span class="${alive ? 'status-alive-text' : 'status-dead-text'}">${esc(T(n.status))}</span>`;
             return {
-                main: `${n.wins} <small>victorias</small>`,
-                sub: `${vivos} vivos · ${kda} KDA · ${status}`,
+                main: `${n.wins} <small>${T('victorias')}</small>`,
+                sub: `${vivos} ${T('vivos')} · ${kda} KDA · ${status}`,
                 extra: n.team.length ? `<div class="podium-team">${n.team.map(c =>
                     `<img src="${esc(c.img)}" class="${c.is_alive ? '' : 'dead'}" alt="${esc(c.name)}" title="${esc(c.name)}">`).join('')}</div>` : '',
             };
@@ -243,7 +306,7 @@
         const tier = currentTab === 'SOLO' ? j.tier : j.flex_tier;
         const rank = currentTab === 'SOLO' ? j.rank : j.flex_rank;
         const lp = currentTab === 'SOLO' ? j.lp : j.flex_lp;
-        if (tier === 'UNRANKED') return {main: '<small>Sin rango</small>', sub: '', crest: CREST('unranked')};
+        if (tier === 'UNRANKED') return {main: `<small>${T('Sin rango')}</small>`, sub: '', crest: CREST('unranked')};
         return {
             main: `${tierName(tier)} ${esc(rank)}`,
             sub: `${lp} LP${currentTab === 'SOLO' ? ` · <span class="${j.winrate >= 50 ? 'win-text' : 'loss-text'}">${j.winrate}% WR</span>` : ''}`,
@@ -258,11 +321,12 @@
         const medal = ['gold', 'silver', 'bronze'];
         el.innerHTML = top.map((j, i) => {
             const f = podiumFacts(j);
-            return `<li class="podium-card is-${medal[i]}" style="--d:${[1, 0, 2][i]}">
-                <a href="${esc(j.url)}" class="podium-link" aria-label="Puesto ${i + 1}: ${esc(j.name)}">
+            const lvl = streakLevel(j);
+            return `<li class="podium-card is-${medal[i]}${lvl ? ' streak-' + lvl : ''}" style="--d:${[1, 0, 2][i]}">
+                <a href="${esc(j.url)}" class="podium-link" aria-label="${esc(T('Puesto {n}: {name}', {n: i + 1, name: j.name}))}">
                     <span class="podium-place">${i + 1}</span>
-                    <span class="podium-avatar"><img src="${esc(j.icon)}" alt="">${j.is_live ? '<span class="live-dot" title="En partida"></span>' : ''}</span>
-                    <span class="podium-name">${esc(j.name)} <span class="player-tag">#${esc(j.tag)}</span></span>
+                    <span class="podium-avatar"><img src="${esc(j.icon)}" alt="">${streakBadge(j)}${j.is_live ? `<span class="live-dot" title="${T('En partida')}"></span>` : ''}</span>
+                    <span class="podium-name"><span class="streak-name" data-text="${esc(j.name)}">${esc(j.name)}</span> <span class="player-tag">#${esc(j.tag)}</span></span>
                     <span class="podium-main">${f.crest ? `<img class="podium-crest" src="${esc(f.crest)}" alt="">` : ''}${f.main}</span>
                     ${f.sub ? `<span class="podium-sub">${f.sub}</span>` : ''}
                     ${f.extra || ''}
@@ -284,14 +348,14 @@
         const rows = usePodium ? sorted.slice(3) : matches;
         const offset = usePodium ? 3 : 0;
         document.getElementById('filter-count').textContent = filter
-            ? `${matches.length} de ${sorted.length}` : `${sorted.length} jugadores`;
+            ? T('{a} de {b}', {a: matches.length, b: sorted.length}) : T('{n} jugadores', {n: sorted.length});
         document.querySelector('.table-scroll-wrapper').hidden = usePodium && !rows.length;
         document.getElementById('ranking-head').closest('table').dataset.view = currentTab;
         document.getElementById('ranking-head').innerHTML =
             `<tr>${view.head.map((h, i) => `<th class="${i === 1 ? 'th-left' : ''}">${h}</th>`).join('')}</tr>`;
         document.getElementById('ranking-body').innerHTML = rows.length
             ? rows.map((j, i) => view.row(j, i + offset)).join('')
-            : `<tr><td colspan="${view.head.length}" class="empty-row">No hay jugadores para mostrar.</td></tr>`;
+            : `<tr><td colspan="${view.head.length}" class="empty-row">${T('No hay jugadores para mostrar.')}</td></tr>`;
         const body = document.getElementById('ranking-body');
         body.classList.remove('is-dealing');
         const podium = document.getElementById('podium');

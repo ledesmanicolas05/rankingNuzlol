@@ -1,9 +1,9 @@
 {% extends "auth/_gate.html" %}
 {% from "auth/_fields.html" import riot_id, password %}
 
-{% block claim %}Súmate al ranking del grupo.{% endblock %}
-{% block heading %}Crear cuenta{% endblock %}
-{% block lead %}Usa tu Riot ID real: lo verificamos con Riot y traemos tu rango y tus partidas.{% endblock %}
+{% block claim %}{{ t('Súmate al ranking del grupo.') }}{% endblock %}
+{% block heading %}{{ t('Crear cuenta') }}{% endblock %}
+{% block lead %}{{ t('Usa tu Riot ID real: lo verificamos con Riot y traemos tu rango y tus partidas.') }}{% endblock %}
 
 {% block form %}
 <form class="gate-form" action="" method="post" novalidate>
@@ -14,13 +14,13 @@
     {{ password(form.confirm_password, 'new-password', confirm_of=form.password.id, label='Repetir contraseña') }}
 
     <p class="gate-note"><i class="fa-solid fa-skull" aria-hidden="true"></i>
-        <span>¿Quieres jugar el Reto-Q? Después de registrarte entra a <strong>Reto-Q</strong> y únete al lobby.</span></p>
+        <span>{{ t('¿Quieres jugar el Reto-Q? Después de registrarte entra a') }} <strong>{{ t('Reto-Q') }}</strong> {{ t('y únete al lobby.') }}</span></p>
 
     <button type="submit" class="gate-submit" data-idle="Crear cuenta" data-busy="Verificando con Riot…">
-        <span class="gate-submit-label">Crear cuenta</span>
+        <span class="gate-submit-label">{{ t('Crear cuenta') }}</span>
         <i class="fa-solid fa-arrow-right gate-submit-icon" aria-hidden="true"></i>
     </button>
 </form>
 {% endblock %}
 
-{% block switch %}¿Ya tienes cuenta? <a href="{{ url_for('auth.login') }}">Inicia sesión</a>{% endblock %}
+{% block switch %}{{ t('¿Ya tienes cuenta?') }} <a href="{{ url_for('auth.login') }}">{{ t('Inicia sesión') }}</a>{% endblock %}

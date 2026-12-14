@@ -142,7 +142,7 @@ def test_death_revive_and_paused_points(client, fake_riot):
     assert ahri.is_alive is False
 
     # Wins while paused are recorded as ignored and give no points.
-    run.is_paused = True
+    run.set_paused(True)
     db.session.commit()
     fake_riot.add_match('LA2_12', QUEUE_FLEX, to_ms(utcnow()) + 120_000, [(user.riot_puuid, 'Lux', True)])
     sync.sync_nuzlocke_matches(user, run)
@@ -284,3 +284,110 @@ def test_nuzlocke_counts_ranked_5s_but_not_solo(client, fake_riot):
     sync.sync_nuzlocke_matches(user, run)
     recorded = {m.match_id for m in NuzlockeMatch.query.filter_by(run_id=run.id)}
     assert recorded == {'LA2_R5'}
+
+
+def test_pausing_after_a_loss_does_not_save_the_champion(client, fake_riot):
+    user = make_user(fake_riot, 'Ana')
+    login(client, 'Ana')
+    start_run(client)
+    run = user.active_run()
+    # The loss ended before the pause, but the worker only sees it afterwards.
+    fake_riot.add_match('LA2_20', QUEUE_FLEX, to_ms(utcnow()) - 120_000, [(user.riot_puuid, 'Ahri', False)], duration=60)
+    client.post('/nuzlocke/toggle-pause')
+    db.session.refresh(run)
+    assert run.is_paused
+    sync.sync_nuzlocke_matches(user, run)
+    assert NuzlockeMatch.query.filter_by(match_id='LA2_20').one().is_ignored is False
+    assert run.champions.filter_by(champion_id='Ahri').one().is_alive is False
+
+
+def test_password_change_needs_current_password(client, fake_riot):
+    user = make_user(fake_riot, 'Ana')
+    login(client, 'Ana')
+    data = {'new_password': 'brandnew1', 'confirm_password': 'brandnew1'}
+    client.post('/settings/change-password', data={**data, 'current_password': 'wrong'})
+    db.session.refresh(user)
+    assert user.check_password('secret1')
+    client.post('/settings/change-password', data={**data, 'current_password': 'secret1'})
+    db.session.refresh(user)
+    assert user.check_password('brandnew1')
+
+
+def test_login_locks_after_repeated_failures(client, fake_riot):
+    make_user(fake_riot, 'Ana')
+    for _ in range(5):
+        login(client, 'Ana', password='nope')
+    r = login(client, 'Ana')  # right password, but the account is locked for now
+    assert r.status_code == 200 and b'Demasiados intentos' in r.data
+
+
+def test_riot_name_change_is_followed(app, fake_riot):
+    user = make_user(fake_riot, 'Ana')
+    account = next(a for a in fake_riot.accounts.values() if a['puuid'] == user.riot_puuid)
+    account.update(gameName='AnaNueva', tagLine='LAN')
+    sync.full_update(user)
+    assert (user.riot_name, user.riot_tag) == ('AnaNueva', 'LAN')
+
+
+def test_display_settings_persist_for_guests_and_users(client, fake_riot):
+    # Guest: stored in a cookie and rendered on <html>.
+    assert client.post('/api/ui', json={'theme': 'light', 'lang': 'en'}).json['success']
+    page = client.get('/login').data
+    assert b'data-theme="light"' in page and b'lang="en"' in page
+    assert client.post('/api/ui', json={'theme': 'neon'}).status_code == 400
+    # Signed-in user: stored in prefs too, and the settings form does not wipe it.
+    user = make_user(fake_riot, 'Ana')
+    login(client, 'Ana')
+    client.post('/api/ui', json={'lang': 'en'})
+    db.session.refresh(user)
+    assert user.prefs['lang'] == 'en' and b'lang="en"' in client.get('/settings').data
+
+
+def test_next_reward_explains_the_target():
+    from types import SimpleNamespace
+    from app.services.progress import next_reward
+    run = SimpleNamespace(current_tier='GOLD', current_rank='II', current_lp=13)
+    at_best = next_reward(run, 'GOLD', 'II', 40)
+    assert at_best['kind'] == 'division' and at_best['target'] == 'Gold I' and at_best['lp_left'] == 60
+    dropped = next_reward(run, 'GOLD', 'III', 80)  # lost a division: winning it back gives nothing
+    assert dropped['behind_lp'] == 20 and dropped['lp_left'] == 120
+    top_div = next_reward(SimpleNamespace(current_tier='GOLD', current_rank='I', current_lp=0), 'GOLD', 'I', 50)
+    assert top_div['kind'] == 'tier' and top_div['target'] == 'Platinum IV'
+    assert next_reward(SimpleNamespace(current_tier='MASTER', current_rank='I', current_lp=0), 'MASTER', 'I', 10) is None
+
+
+def test_feed_and_graveyard_show_the_fallen_champion(client, fake_riot):
+    user = make_user(fake_riot, 'Ana')
+    login(client, 'Ana')
+    start_run(client)
+    run = user.active_run()
+    fake_riot.add_match('LA2_30', QUEUE_FLEX, to_ms(utcnow()) - 60_000, [(user.riot_puuid, 'Ahri', False)])
+    sync.sync_nuzlocke_matches(user, run)
+    feed = client.get('/api/feed').json
+    assert any(e['kind'] == 'fell' and e['champion'] == 'Ahri' for e in feed)
+    assert any(e['kind'] == 'start' for e in feed)
+    page = client.get('/summoner/Ana/LAS').data.decode()
+    assert 'graveyard' in page and '/match/LA2_30' in page
+
+
+def test_ranking_reports_current_win_streak(client, fake_riot):
+    ana, beto = make_user(fake_riot, 'Ana'), make_user(fake_riot, 'Beto')
+    # Ana, newest first: W W W W (solo and flex both count) then a loss; Beto lost his last game.
+    for i, (win, queue) in enumerate([(True, QUEUE_SOLO), (True, QUEUE_FLEX), (True, QUEUE_SOLO),
+                                      (True, QUEUE_SOLO), (False, QUEUE_SOLO), (True, QUEUE_SOLO)]):
+        db.session.add(SoloMatch(user_id=ana.id, match_id=f'A{i}', win=win, date=1000 - i, queue_id=queue))
+    db.session.add(SoloMatch(user_id=beto.id, match_id='B0', win=False, date=999, queue_id=QUEUE_SOLO))
+    db.session.add(SoloMatch(user_id=beto.id, match_id='B1', win=True, date=998, queue_id=QUEUE_SOLO))
+    db.session.commit()
+    streaks = {r['name']: r['streak'] for r in client.get('/api/data').json}
+    assert streaks == {'Ana': 4, 'Beto': 0}
+
+
+def test_dev_infinite_roulette_only_for_named_account_outside_production(client, fake_riot, app):
+    from app.views_helpers import infinite_roulette
+    ana, beto = make_user(fake_riot, 'Ana'), make_user(fake_riot, 'Beto')
+    app.config['DEV_INFINITE_ROULETTE'] = 'ana'
+    with app.test_request_context():
+        assert infinite_roulette(ana) and not infinite_roulette(beto)
+        app.config['IS_PRODUCTION'] = True
+        assert not infinite_roulette(ana)

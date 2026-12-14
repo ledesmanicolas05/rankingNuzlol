@@ -29,6 +29,9 @@ class FakeRiot:
     def account_by_riot_id(self, name, tag):
         return self.accounts.get((name.lower(), tag.lower()))
 
+    def account_by_puuid(self, puuid):
+        return next((a for a in self.accounts.values() if a.get('puuid') == puuid), None)
+
     def summoner_by_puuid(self, puuid):
         return {'profileIconId': 1, 'summonerLevel': 100}
 
@@ -77,7 +80,7 @@ class FakeRiot:
 @pytest.fixture
 def fake_riot(monkeypatch):
     fake = FakeRiot()
-    for name in ('account_by_riot_id', 'summoner_by_puuid', 'league_entries', 'top_masteries',
+    for name in ('account_by_riot_id', 'account_by_puuid', 'summoner_by_puuid', 'league_entries', 'top_masteries',
                  'is_in_game', 'match_ids', 'match'):
         monkeypatch.setattr(riot, name, getattr(fake, name))
     ddragon.champ_by_key = {'266': 'Aatrox'}

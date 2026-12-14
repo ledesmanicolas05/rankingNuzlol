@@ -1,31 +1,31 @@
 {% extends "base.html" %}
 {% from "partials/cosmetics.html" import bg_preview, frame_preview %}
 
-{% block title %}Configuración · rankingNuzlol{% endblock %}
+{% block title %}{{ t('Configuración') }} · rankingNuzlol{% endblock %}
 
 {% block content %}
 {% set my_icon_src = my_icon or default_icon %}
 <div class="cfg">
     <header class="cfg-head">
         <div>
-            <h1 class="cfg-title">Configuración</h1>
-            <p class="cfg-lead">Tu perfil, tus preferencias y tu cuenta de {{ player.riot_name }}#{{ player.riot_tag }}.</p>
+            <h1 class="cfg-title">{{ t('Configuración') }}</h1>
+            <p class="cfg-lead">{{ t('Tu perfil, tus preferencias y tu cuenta de {who}.', who=player.riot_name ~ '#' ~ player.riot_tag) }}</p>
         </div>
         <a class="btn-hextech" href="{{ url_for('main.summoner_profile', name=player.riot_name, tag=player.riot_tag) }}">
-            <i class="fa-solid fa-user" aria-hidden="true"></i> Ver mi perfil
+            <i class="fa-solid fa-user" aria-hidden="true"></i> {{ t('Ver mi perfil') }}
         </a>
     </header>
 
     <div class="cfg-layout">
-        <nav class="cfg-nav" role="tablist" aria-label="Secciones de configuración" aria-orientation="vertical">
+        <nav class="cfg-nav" role="tablist" aria-label="{{ t('Secciones de configuración') }}" aria-orientation="vertical">
             <button class="cfg-tab is-active" role="tab" aria-selected="true" aria-controls="cfg-look" id="tab-look" data-cfg-tab>
-                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Apariencia</button>
+                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>{{ t('Apariencia') }}</button>
             <button class="cfg-tab" role="tab" aria-selected="false" aria-controls="cfg-prefs" id="tab-prefs" tabindex="-1" data-cfg-tab>
-                <i class="fa-solid fa-sliders" aria-hidden="true"></i>Preferencias</button>
+                <i class="fa-solid fa-sliders" aria-hidden="true"></i>{{ t('Preferencias') }}</button>
             <button class="cfg-tab" role="tab" aria-selected="false" aria-controls="cfg-security" id="tab-security" tabindex="-1" data-cfg-tab>
-                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Seguridad</button>
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>{{ t('Seguridad') }}</button>
             <button class="cfg-tab" role="tab" aria-selected="false" aria-controls="cfg-nuzlocke" id="tab-nuzlocke" tabindex="-1" data-cfg-tab>
-                <i class="fa-solid fa-dice" aria-hidden="true"></i>Nuzlocke</button>
+                <i class="fa-solid fa-dice" aria-hidden="true"></i>{{ t('Nuzlocke') }}</button>
         </nav>
 
         <div class="cfg-panels">
@@ -33,84 +33,84 @@
             <section class="cfg-panel" id="cfg-look" role="tabpanel" aria-labelledby="tab-look">
                 <div class="cfg-card">
                     <div class="cfg-card-head">
-                        <h2>Fondo del perfil</h2>
-                        <a class="cfg-link" href="{{ url_for('main.shop') }}">Conseguir más en la tienda <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                        <h2>{{ t('Fondo del perfil') }}</h2>
+                        <a class="cfg-link" href="{{ url_for('main.shop') }}">{{ t('Conseguir más en la tienda') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
                     </div>
-                    <div class="pick-grid pick-bg" role="radiogroup" aria-label="Fondo del perfil">
+                    <div class="pick-grid pick-bg" role="radiogroup" aria-label="{{ t('Fondo del perfil') }}">
                         {% set options = [{'name': 'Clásico', 'image_url': 'default.png'}] + (player.owned_items | selectattr('type', 'equalto', 'background') | list) %}
                         {% for item in options %}
                         <button type="button" class="pick {{ 'is-active' if (player.profile_bg or 'default.png') == item.image_url }}"
                                 role="radio" aria-checked="{{ 'true' if (player.profile_bg or 'default.png') == item.image_url else 'false' }}"
                                 data-pick="bg" data-value="{{ item.image_url }}">
-                            <span class="pick-media">{{ bg_preview(item.image_url, item.name) }}</span>
-                            <span class="pick-name">{{ item.name }}{% if item.image_url.startswith('fx:') %} <i class="fa-solid fa-wave-square" title="Animado" aria-label="animado"></i>{% endif %}</span>
+                            <span class="pick-media">{{ bg_preview(item.image_url, t(item.name)) }}</span>
+                            <span class="pick-name">{{ t(item.name) }}{% if item.image_url.startswith('fx:') %} <i class="fa-solid fa-wave-square" title="{{ t('Animado') }}" aria-label="{{ t('animado') }}"></i>{% endif %}</span>
                         </button>
                         {% endfor %}
                     </div>
                 </div>
 
                 <div class="cfg-card">
-                    <div class="cfg-card-head"><h2>Marco del ícono</h2></div>
-                    <div class="pick-grid pick-frame" role="radiogroup" aria-label="Marco del ícono">
+                    <div class="cfg-card-head"><h2>{{ t('Marco del ícono') }}</h2></div>
+                    <div class="pick-grid pick-frame" role="radiogroup" aria-label="{{ t('Marco del ícono') }}">
                         {% set options = [{'name': 'Sin marco', 'image_url': 'none'}] + (player.owned_items | selectattr('type', 'equalto', 'border') | list) %}
                         {% for item in options %}
                         <button type="button" class="pick {{ 'is-active' if (player.profile_border or 'none') == item.image_url }}"
                                 role="radio" aria-checked="{{ 'true' if (player.profile_border or 'none') == item.image_url else 'false' }}"
                                 data-pick="border" data-value="{{ item.image_url }}">
                             <span class="pick-media pick-media-frame">{{ frame_preview(item.image_url, my_icon_src) }}</span>
-                            <span class="pick-name">{{ item.name }}</span>
+                            <span class="pick-name">{{ t(item.name) }}</span>
                         </button>
                         {% endfor %}
                     </div>
                 </div>
 
                 <div class="cfg-card">
-                    <div class="cfg-card-head"><h2>Brillo del perfil</h2></div>
-                    <p class="cfg-help">El tono del resplandor alrededor de tu ícono y tu nombre.</p>
-                    <div class="glow-row" role="radiogroup" aria-label="Brillo del perfil">
+                    <div class="cfg-card-head"><h2>{{ t('Brillo del perfil') }}</h2></div>
+                    <p class="cfg-help">{{ t('El tono del resplandor alrededor de tu ícono y tu nombre.') }}</p>
+                    <div class="glow-row" role="radiogroup" aria-label="{{ t('Brillo del perfil') }}">
                         {% for key, glow in glows.items() %}
                         <button type="button" class="glow-opt {{ 'is-active' if prefs.glow == key }}" role="radio"
                                 aria-checked="{{ 'true' if prefs.glow == key else 'false' }}" data-glow="{{ key }}"
                                 style="--swatch: {{ glow.color }}">
-                            <span class="glow-swatch" aria-hidden="true"></span>{{ glow.label }}
+                            <span class="glow-swatch" aria-hidden="true"></span>{{ t(glow.label) }}
                         </button>
                         {% endfor %}
                     </div>
                 </div>
 
                 <div class="cfg-savebar">
-                    <span class="cfg-dirty" data-dirty-note hidden>Tienes cambios sin guardar.</span>
-                    <button type="button" class="btn-hextech btn-solid" data-save-look>Guardar apariencia</button>
+                    <span class="cfg-dirty" data-dirty-note hidden>{{ t('Tienes cambios sin guardar.') }}</span>
+                    <button type="button" class="btn-hextech btn-solid" data-save-look>{{ t('Guardar apariencia') }}</button>
                 </div>
             </section>
 
             {# ---------------- Preferencias ---------------- #}
             <section class="cfg-panel" id="cfg-prefs" role="tabpanel" aria-labelledby="tab-prefs" hidden>
                 <form class="cfg-card" id="prefs-form" novalidate>
-                    <div class="cfg-card-head"><h2>Tu perfil</h2></div>
+                    <div class="cfg-card-head"><h2>{{ t('Tu perfil') }}</h2></div>
 
                     <div class="cfg-field">
-                        <label for="pref-motto">Lema</label>
+                        <label for="pref-motto">{{ t('Lema') }}</label>
                         <input class="cfg-input" id="pref-motto" name="motto" maxlength="{{ motto_max }}"
-                               value="{{ prefs.motto }}" placeholder="Ej: Si no es Nuzlocke, no es League." autocomplete="off">
-                        <p class="cfg-help"><span data-count>{{ prefs.motto | length }}</span>/{{ motto_max }} · Aparece debajo de tu nombre.</p>
+                               value="{{ prefs.motto }}" placeholder="{{ t('Ej: Si no es Nuzlocke, no es League.') }}" autocomplete="off">
+                        <p class="cfg-help"><span data-count>{{ prefs.motto | length }}</span>/{{ motto_max }} · {{ t('Aparece debajo de tu nombre.') }}</p>
                     </div>
 
                     <div class="cfg-field">
-                        <label for="pref-champ">Campeón favorito</label>
+                        <label for="pref-champ">{{ t('Campeón favorito') }}</label>
                         <div class="champ-input">
                             <img src="{{ fav_img or default_icon }}" alt="" data-champ-preview {% if not prefs.fav_champ %}hidden{% endif %}>
                             <input class="cfg-input" id="pref-champ" name="fav_champ" list="champ-list" value="{{ prefs.fav_champ }}"
-                                   placeholder="Escribe para buscar…" autocomplete="off" spellcheck="false">
+                                   placeholder="{{ t('Escribe para buscar…') }}" autocomplete="off" spellcheck="false">
                         </div>
                         <datalist id="champ-list">{% for c in champ_ids %}<option value="{{ c }}">{% endfor %}</datalist>
-                        <p class="cfg-help">Se muestra en tu perfil, junto a tu nivel. Déjalo vacío para no mostrar ninguno.</p>
+                        <p class="cfg-help">{{ t('Se muestra en tu perfil, junto a tu nivel. Déjalo vacío para no mostrar ninguno.') }}</p>
                     </div>
 
-                    <div class="cfg-card-head cfg-sub"><h2>Navegación</h2></div>
+                    <div class="cfg-card-head cfg-sub"><h2>{{ t('Navegación') }}</h2></div>
 
                     <fieldset class="cfg-field">
-                        <legend>Pestaña inicial del ranking</legend>
+                        <legend>{{ t('Pestaña inicial del ranking') }}</legend>
                         <div class="seg" role="radiogroup">
                             {% for key, label in [('NUZLOL', 'Nuzlol'), ('SOLO', 'Solo/Duo'), ('FLEX', 'Flex')] %}
                             <label class="seg-opt">
@@ -123,8 +123,8 @@
 
                     <div class="cfg-field cfg-switch-row">
                         <div>
-                            <label for="pref-motion">Animaciones y fondos en movimiento</label>
-                            <p class="cfg-help">Apágalo si tu PC va lenta: los fondos y marcos quedan quietos.</p>
+                            <label for="pref-motion">{{ t('Animaciones y fondos en movimiento') }}</label>
+                            <p class="cfg-help">{{ t('Apágalo si tu PC va lenta: los fondos y marcos quedan quietos.') }}</p>
                         </div>
                         <label class="switch">
                             <input type="checkbox" id="pref-motion" name="motion" {{ 'checked' if prefs.motion }} role="switch">
@@ -133,7 +133,7 @@
                     </div>
 
                     <div class="cfg-savebar">
-                        <button type="submit" class="btn-hextech btn-solid">Guardar preferencias</button>
+                        <button type="submit" class="btn-hextech btn-solid">{{ t('Guardar preferencias') }}</button>
                     </div>
                 </form>
             </section>
@@ -143,21 +143,26 @@
                 <form class="cfg-card" action="{{ url_for('main.change_password') }}" method="POST">
                     {{ password_form.hidden_tag() }}
                     <input type="text" autocomplete="username" value="{{ player.riot_name }}#{{ player.riot_tag }}" hidden readonly>
-                    <div class="cfg-card-head"><h2>Cambiar contraseña</h2></div>
+                    <div class="cfg-card-head"><h2>{{ t('Cambiar contraseña') }}</h2></div>
+                    <div class="cfg-field">
+                        <label for="current_password">{{ t('Contraseña actual') }}</label>
+                        <input class="cfg-input" type="password" id="current_password" name="current_password" required
+                               autocomplete="current-password">
+                    </div>
                     <div class="cfg-grid-2">
                         <div class="cfg-field">
-                            <label for="new_password">Nueva contraseña</label>
+                            <label for="new_password">{{ t('Nueva contraseña') }}</label>
                             <input class="cfg-input" type="password" id="new_password" name="new_password" required minlength="6"
-                                   autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+                                   autocomplete="new-password" placeholder="{{ t('Mínimo 6 caracteres') }}">
                         </div>
                         <div class="cfg-field">
-                            <label for="confirm_password">Repetir contraseña</label>
+                            <label for="confirm_password">{{ t('Repetir contraseña') }}</label>
                             <input class="cfg-input" type="password" id="confirm_password" name="confirm_password" required minlength="6"
                                    autocomplete="new-password">
                         </div>
                     </div>
                     <div class="cfg-savebar">
-                        <button type="submit" class="btn-hextech btn-solid">Actualizar contraseña</button>
+                        <button type="submit" class="btn-hextech btn-solid">{{ t('Actualizar contraseña') }}</button>
                     </div>
                 </form>
             </section>
@@ -166,14 +171,14 @@
             <section class="cfg-panel" id="cfg-nuzlocke" role="tabpanel" aria-labelledby="tab-nuzlocke" hidden>
                 {% if active_run %}
                 <div class="cfg-card">
-                    <div class="cfg-card-head"><h2>Radar de partidas</h2></div>
+                    <div class="cfg-card-head"><h2>{{ t('Radar de partidas') }}</h2></div>
                     <div class="cfg-switch-row">
                         <div>
                             <p class="cfg-state {{ 'is-paused' if active_run.is_paused else 'is-on' }}">
                                 <i class="fa-solid {{ 'fa-pause' if active_run.is_paused else 'fa-satellite-dish' }}" aria-hidden="true"></i>
                                 {{ 'En pausa: tus partidas Flex y Ranked 5s no cuentan.' if active_run.is_paused else 'Registrando tus partidas Flex y Ranked 5s.' }}
                             </p>
-                            <p class="cfg-help">Pausa el radar si quieres jugar Flex o Ranked 5s sin afectar tu Nuzlocke de {{ active_run.lane | title }}.</p>
+                            <p class="cfg-help">{{ t('Pausa el radar si quieres jugar Flex o Ranked 5s sin afectar tu Nuzlocke de {lane}.', lane=active_run.lane | title) }}</p>
                         </div>
                         <form action="{{ url_for('nuzlocke.toggle_pause') }}" method="POST">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -183,16 +188,16 @@
                 </div>
 
                 <div class="cfg-card cfg-danger">
-                    <div class="cfg-card-head"><h2>Reiniciar el Nuzlocke</h2></div>
+                    <div class="cfg-card-head"><h2>{{ t('Reiniciar el Nuzlocke') }}</h2></div>
                     <div class="cfg-switch-row">
-                        <p class="cfg-help">Elimina tus campeones y el historial de este Nuzlocke. No se puede deshacer.</p>
-                        <button type="button" class="btn-danger-lol" data-reset-run>Borrar Nuzlocke</button>
+                        <p class="cfg-help">{{ t('Elimina tus campeones y el historial de este Nuzlocke. No se puede deshacer.') }}</p>
+                        <button type="button" class="btn-danger-lol" data-reset-run>{{ t('Borrar Nuzlocke') }}</button>
                     </div>
                 </div>
                 {% else %}
                 <div class="cfg-card cfg-empty">
                     <i class="fa-solid fa-dice" aria-hidden="true"></i>
-                    <p>No tienes un desafío Nuzlocke activo. Empieza uno desde tu perfil.</p>
+                    <p>{{ t('No tienes un desafío Nuzlocke activo. Empieza uno desde tu perfil.') }}</p>
                 </div>
                 {% endif %}
             </section>
@@ -202,11 +207,11 @@
 
 <dialog class="shop-dialog cfg-confirm" id="reset-dialog">
     <form method="dialog" class="shop-dialog-body">
-        <h3>¿Borrar tu Nuzlocke?</h3>
-        <p class="cfg-help">Perderás tus campeones y todo el historial actual.</p>
+        <h3>{{ t('¿Borrar tu Nuzlocke?') }}</h3>
+        <p class="cfg-help">{{ t('Perderás tus campeones y todo el historial actual.') }}</p>
         <div class="shop-dialog-actions">
-            <button class="shop-btn btn-ghost" value="cancel">Cancelar</button>
-            <button class="shop-btn btn-danger" value="ok">Sí, borrar</button>
+            <button class="shop-btn btn-ghost" value="cancel">{{ t('Cancelar') }}</button>
+            <button class="shop-btn btn-danger" value="ok">{{ t('Sí, borrar') }}</button>
         </div>
     </form>
 </dialog>
@@ -275,12 +280,12 @@
         ]).then(([cos, pr]) => {
             if (cos.success && pr.success) {
                 prefs = pr.prefs;
-                showToast('Apariencia guardada. ¡Mira tu perfil!', 'success');
+                showToast(T('Apariencia guardada. ¡Mira tu perfil!'), 'success');
                 dirty.hidden = true;
             } else {
-                showToast((cos.success ? pr : cos).message || 'No se pudo guardar.', 'error');
+                showToast((cos.success ? pr : cos).message || T('No se pudo guardar.'), 'error');
             }
-        }).catch(() => showToast('Ocurrió un error en la conexión.', 'error'))
+        }).catch(() => showToast(T('Ocurrió un error en la conexión.'), 'error'))
           .finally(() => { btn.disabled = false; });
     });
 
@@ -299,7 +304,7 @@
     });
     form.addEventListener('submit', e => {
         e.preventDefault();
-        if (champ.value && !champs.has(champ.value)) { showToast('Elige un campeón de la lista.', 'error'); champ.focus(); return; }
+        if (champ.value && !champs.has(champ.value)) { showToast(T('Elige un campeón de la lista.'), 'error'); champ.focus(); return; }
         const next = {
             ...prefs,
             motto: motto.value.trim(),
@@ -307,7 +312,7 @@
             rank_tab: form.elements.rank_tab.value,
             motion: form.elements.motion.checked,
         };
-        savePrefs(next, 'Preferencias guardadas.').then(ok => {
+        savePrefs(next, T('Preferencias guardadas.')).then(ok => {
             if (ok) document.body.classList.toggle('motion-off', !next.motion);
         });
     });

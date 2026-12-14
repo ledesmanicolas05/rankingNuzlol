@@ -92,6 +92,9 @@ class RiotClient:
         return self._get(self._regional(
             f'/riot/account/v1/accounts/by-riot-id/{quote(name, safe="")}/{quote(tag, safe="")}'))
 
+    def account_by_puuid(self, puuid):
+        return self._get(self._regional(f'/riot/account/v1/accounts/by-puuid/{puuid}'))
+
     def summoner_by_puuid(self, puuid):
         return self._get(self._platform(f'/lol/summoner/v4/summoners/by-puuid/{puuid}'))
 

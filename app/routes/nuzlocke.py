@@ -4,11 +4,13 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import current_user, login_required
 
 from app import db
+from app.i18n import t
 from app.constants import LANE_POOLS, NUZLOCKE_LANES, NUZLOCKE_TEAM_SIZE
 from app.models import NuzlockeChampion, NuzlockeRun, User, to_ms, utcnow
 from app.routes.main import NUZLOCKE_HISTORY_FIRST_PAGE, match_card, profile_data
 from app.services.sync import recompute_champion_status
 from app.services.riot_api import ddragon
+from app.views_helpers import infinite_roulette
 
 nuzlocke_bp = Blueprint('nuzlocke', __name__, url_prefix='/nuzlocke')
 
@@ -18,7 +20,7 @@ HISTORY_PAGE_SIZE = 10
 
 
 def _fail(message, status=400):
-    return jsonify({'success': False, 'message': message}), status
+    return jsonify({'success': False, 'message': t(message)}), status
 
 
 def _my_run():
@@ -49,7 +51,7 @@ def start():
     if lane not in NUZLOCKE_LANES:
         return _fail('Línea inválida.')
     if len(champs) != NUZLOCKE_TEAM_SIZE or len(set(champs)) != NUZLOCKE_TEAM_SIZE:
-        return _fail(f'Elige {NUZLOCKE_TEAM_SIZE} campeones distintos.')
+        return _fail(t('Elige {n} campeones distintos.', n=NUZLOCKE_TEAM_SIZE))
     if not all(isinstance(c, str) and ddragon.is_champion(c) for c in champs):
         return _fail('Campeón desconocido.')
 
@@ -76,7 +78,7 @@ def reset():
         db.session.commit()
     if request.is_json:
         return jsonify({'success': True})
-    flash('Nuzlocke finalizado.', 'success')
+    flash(t('Nuzlocke finalizado.'), 'success')
     return redirect(url_for('main.settings'))
 
 
@@ -85,9 +87,9 @@ def reset():
 def toggle_pause():
     run = _my_run()
     if run:
-        run.is_paused = not run.is_paused
+        run.set_paused(not run.is_paused)
         db.session.commit()
-        flash('Radar en pausa: tus partidas Flex y Ranked 5s no contarán.' if run.is_paused else 'Radar reanudado.', 'success')
+        flash(t('Radar en pausa: tus partidas Flex y Ranked 5s no contarán.') if run.is_paused else 'Radar reanudado.', 'success')
     return redirect(url_for('main.settings', _anchor='nuzlocke'))
 
 
@@ -96,7 +98,7 @@ def toggle_pause():
 @login_required
 def roulette_spin():
     run = _my_run()
-    if not run or not run.reward_division:
+    if not run or not (run.reward_division or infinite_roulette(current_user)):
         return _fail('No tienes tiradas disponibles.')
     owned = {c.champion_id for c in run.champions}
     # A result already drawn stays drawn: spinning again replays it instead of re-rolling.
@@ -123,7 +125,7 @@ def _spin_reply(winner, pool):
 
 
 def _pending_roulette(run):
-    if not run or not run.reward_division:
+    if not run or not (run.reward_division or infinite_roulette(current_user)):
         return None
     return run.roulette_pending
 
@@ -137,6 +139,10 @@ def roulette_accept():
         return _fail('Primero gira la ruleta.')
     if run.champions.filter_by(champion_id=champ).first():
         return _fail('Ya tienes ese campeón.')
+    if infinite_roulette(current_user):  # dev testing: keep spinning without growing the team
+        run.roulette_pending = None
+        db.session.commit()
+        return jsonify({'success': True})
     _add_champion(run, champ)
     run.reward_division = False
     run.roulette_pending = None

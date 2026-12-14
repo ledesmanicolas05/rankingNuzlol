@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Detalle de Partida - LoL Ranking K{% endblock %}
+{% block title %}{{ t('Detalle de partida') }} · rankingNuzlol{% endblock %}
 
 {% block content %}
 <div class="match-detail-container">
@@ -14,21 +14,21 @@
         
         <div class="team-table-container blue-container">
             <div class="team-result-bar {% if match.win %}victory{% else %}defeat{% endif %}">
-                EQUIPO AZUL {% if match.win %}(VICTORIA){% endif %}
+                {{ t('EQUIPO AZUL') }} {% if match.win %}({{ t('VICTORIA') }}){% endif %}
             </div>
             
             <div class="table-scroll-wrapper"><table class="match-table">
                 <thead>
                     <tr>
-                        <th class="col-champ">Campeón</th>
-                        <th class="col-spells">H/R</th>
-                        <th class="col-name">Invocador</th>
-                        <th class="col-kda">KDA</th>
-                        <th class="col-damage">Daño</th>
-                        <th class="col-cs">CS</th>
-                        <th class="col-gold">Oro</th>
-                        <th class="col-vision">Vis</th>
-                        <th class="col-items">Items</th>
+                        <th class="col-champ">{{ t('Campeón') }}</th>
+                        <th class="col-spells">{{ t('H/R') }}</th>
+                        <th class="col-name">{{ t('Invocador') }}</th>
+                        <th class="col-kda">{{ t('KDA') }}</th>
+                        <th class="col-damage">{{ t('Daño') }}</th>
+                        <th class="col-cs">{{ t('CS') }}</th>
+                        <th class="col-gold">{{ t('Oro') }}</th>
+                        <th class="col-vision">{{ t('Vis') }}</th>
+                        <th class="col-items">{{ t('Items') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -43,9 +43,9 @@
                         
                         <td class="col-spells">
                             <div class="spells-grid">
-                                <img src="{{ p.spell1_url }}" alt="Spell 1">
-                                <img src="{{ p.rune_url }}" alt="Runa">
-                                <img src="{{ p.spell2_url }}" alt="Spell 2">
+                                <img src="{{ p.spell1_url }}" alt="{{ t('Spell 1') }}">
+                                <img src="{{ p.rune_url }}" alt="{{ t('Runa') }}">
+                                <img src="{{ p.spell2_url }}" alt="{{ t('Spell 2') }}">
                             </div>
                         </td>
                         
@@ -90,21 +90,21 @@
 
         <div class="team-table-container red-container">
             <div class="team-result-bar {% if not match.win %}victory{% else %}defeat{% endif %}">
-                EQUIPO ROJO {% if not match.win %}(VICTORIA){% endif %}
+                {{ t('EQUIPO ROJO') }} {% if not match.win %}({{ t('VICTORIA') }}){% endif %}
             </div>
             
             <div class="table-scroll-wrapper"><table class="match-table">
                 <thead>
                     <tr>
-                        <th class="col-champ">Campeón</th>
-                        <th class="col-spells">H/R</th>
-                        <th class="col-name">Invocador</th>
-                        <th class="col-kda">KDA</th>
-                        <th class="col-damage">Daño</th>
-                        <th class="col-cs">CS</th>
-                        <th class="col-gold">Oro</th>
-                        <th class="col-vision">Vis</th>
-                        <th class="col-items">Items</th>
+                        <th class="col-champ">{{ t('Campeón') }}</th>
+                        <th class="col-spells">{{ t('H/R') }}</th>
+                        <th class="col-name">{{ t('Invocador') }}</th>
+                        <th class="col-kda">{{ t('KDA') }}</th>
+                        <th class="col-damage">{{ t('Daño') }}</th>
+                        <th class="col-cs">{{ t('CS') }}</th>
+                        <th class="col-gold">{{ t('Oro') }}</th>
+                        <th class="col-vision">{{ t('Vis') }}</th>
+                        <th class="col-items">{{ t('Items') }}</th>
                     </tr>
                 </thead>
                 <tbody>

@@ -252,8 +252,10 @@ def sync_nuzlocke_matches(user, run):
             if _norm_champ(p['championName']) not in team:
                 continue
 
+            ended_ms = info.get('gameEndTimestamp') or info.get('gameCreation', 0) + info.get('gameDuration', 0) * 1000
+            ignored = target_run.was_paused_at(ended_ms)
             points = 0
-            if p['win'] and not target_run.is_paused:
+            if p['win'] and not ignored:
                 if target_run.lane.upper() == 'SUPPORT':
                     points = p['kills'] * 10 - p['deaths'] * 7 + p['assists'] * 10
                 else:
@@ -266,7 +268,7 @@ def sync_nuzlocke_matches(user, run):
             db.session.add(NuzlockeMatch(
                 run_id=target_run.id, match_id=match_id, champion_name=p['championName'], win=p['win'],
                 kda=f"{p['kills']}/{p['deaths']}/{p['assists']}", date=info['gameCreation'],
-                is_ignored=target_run.is_paused, points_awarded=points,
+                is_ignored=ignored, points_awarded=points,
                 match_data_json=json.dumps({
                     'cs': p['totalMinionsKilled'] + p['neutralMinionsKilled'],
                     'duration': _duration_text(info['gameDuration']),
@@ -297,11 +299,46 @@ def recompute_champion_status(run):
         champ.is_alive = not (last_loss and last_loss > (champ.revived_at or 0))
 
 
-def run_summary(run):
-    """Aggregates used by the profile and the ranking table."""
-    champs = run.champions.all()
-    wins = Counter(name for (name,) in db.session.query(NuzlockeMatch.champion_name)
-                   .filter_by(run_id=run.id, win=True, is_ignored=False))
+def graveyard(run, champs):
+    """Dead champions of a run with the counted loss that killed each one (newest first)."""
+    dead = [c for c in champs if not c.is_alive]
+    if not dead:
+        return []
+    losses = (NuzlockeMatch.query.filter_by(run_id=run.id, win=False, is_ignored=False)
+              .order_by(NuzlockeMatch.date.desc()).all())
+    out = []
+    for c in dead:
+        key = _norm_champ(c.champion_id)
+        killer = next((m for m in losses if _norm_champ(m.champion_name) == key
+                       and (m.date or 0) > (c.revived_at or 0)), None)
+        out.append({'champion': c.champion_id, 'img': ddragon.champion_img(c.champion_id),
+                    'revives': c.deaths_tolerated or 0,
+                    'match_id': killer.match_id if killer else None,
+                    'kda': killer.kda if killer else None, 'date': killer.date if killer else 0})
+    return sorted(out, key=lambda g: g['date'], reverse=True)
+
+
+def activity_feed(limit=12):
+    """Latest Nuzlocke events across the group: champions that fell, wins and new runs."""
+    events = []
+    rows = (db.session.query(NuzlockeMatch, NuzlockeRun, User)
+            .join(NuzlockeRun, NuzlockeMatch.run_id == NuzlockeRun.id).join(User, NuzlockeRun.user_id == User.id)
+            .filter(NuzlockeMatch.is_ignored.is_(False), User.is_retoq.is_(False))
+            .order_by(NuzlockeMatch.date.desc()).limit(limit).all())
+    for m, run, user in rows:
+        events.append({'kind': 'win' if m.win else 'fell', 'at': m.date or 0, 'user': user,
+                       'champion': m.champion_name, 'img': ddragon.champion_img(m.champion_name),
+                       'kda': m.kda, 'points': m.points_awarded or 0, 'match_id': m.match_id})
+    for run, user in (db.session.query(NuzlockeRun, User).join(User, NuzlockeRun.user_id == User.id)
+                      .filter(User.is_retoq.is_(False)).order_by(NuzlockeRun.start_date.desc()).limit(limit)):
+        if run.start_date:
+            events.append({'kind': 'start', 'at': to_ms(run.start_date), 'user': user, 'lane': run.lane})
+    return sorted(events, key=lambda e: e['at'], reverse=True)[:limit]
+
+
+def _summarize(champs, rows):
+    """champs: the run's champions; rows: (champion_name, win, kda) of its counted games."""
+    wins = Counter(name for name, win, _ in rows if win)
     dead = sum(1 for c in champs if not c.is_alive)
     mvp = None
     if wins:
@@ -309,7 +346,7 @@ def run_summary(run):
         mvp = {'name': name, 'wins': count, 'img': ddragon.champion_img(name)}
     # Run KDA over every counted game: (kills + assists) / deaths, deaths floored at 1.
     k = d = a = games = 0
-    for (kda,) in db.session.query(NuzlockeMatch.kda).filter_by(run_id=run.id, is_ignored=False):
+    for _, _, kda in rows:
         try:
             kk, dd, aa = (int(x) for x in (kda or '').split('/'))
         except ValueError:
@@ -327,11 +364,49 @@ def run_summary(run):
     }
 
 
+def _counted_rows(run_ids):
+    return (db.session.query(NuzlockeMatch.run_id, NuzlockeMatch.champion_name, NuzlockeMatch.win, NuzlockeMatch.kda)
+            .filter(NuzlockeMatch.run_id.in_(run_ids), NuzlockeMatch.is_ignored.is_(False)).all())
+
+
+def run_summary(run):
+    """Aggregates used by the profile and the ranking table."""
+    rows = [(n, w, k) for _, n, w, k in _counted_rows([run.id])]
+    return _summarize(run.champions.all(), rows)
+
+
+def run_summaries(runs):
+    """run_summary for many runs in two queries (the ranking page)."""
+    ids = [r.id for r in runs]
+    if not ids:
+        return {}
+    champs, rows = {i: [] for i in ids}, {i: [] for i in ids}
+    for c in (NuzlockeChampion.query.filter(NuzlockeChampion.run_id.in_(ids))
+              .order_by(NuzlockeChampion.position_slot)):
+        champs[c.run_id].append(c)
+    for run_id, n, w, k in _counted_rows(ids):
+        rows[run_id].append((n, w, k))
+    return {i: _summarize(champs[i], rows[i]) for i in ids}
+
+
 # ---------------------------------------------------------------------------
 # Orchestration
 # ---------------------------------------------------------------------------
+def refresh_riot_id(user):
+    """Follow Riot name changes: the puuid never changes, the name#tag can."""
+    account = riot.account_by_puuid(user.riot_puuid) if user.riot_puuid else None
+    if not account:
+        return
+    name, tag = account.get('gameName'), account.get('tagLine')
+    if name and tag and (name, tag) != (user.riot_name, user.riot_tag):
+        log.info('Riot ID changed: %s -> %s#%s', user.riot_id, name, tag)
+        user.riot_name, user.riot_tag = name, tag
+        db.session.commit()
+
+
 def full_update(user):
     """Matches first (so main lane / Reto-Q counts are fresh), then profile."""
+    refresh_riot_id(user)
     sync_solo_matches(user)
     if not user.is_retoq:
         sync_flex_matches(user)

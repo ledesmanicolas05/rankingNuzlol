@@ -20,12 +20,12 @@
         <div class="gate-art-copy">
             <p class="gate-claim">{% block claim %}{% endblock %}</p>
             <ul class="gate-facts">
-                <li><i class="fa-solid fa-ranking-star" aria-hidden="true"></i>Ranking con datos reales de Riot</li>
-                <li><i class="fa-solid fa-dice" aria-hidden="true"></i>Desafío Nuzlocke con campeones al azar</li>
-                <li><i class="fa-solid fa-skull" aria-hidden="true"></i>Reto-Q: 5 partidas por semana o quedas fuera</li>
+                <li><i class="fa-solid fa-ranking-star" aria-hidden="true"></i>{{ t('Ranking con datos reales de Riot') }}</li>
+                <li><i class="fa-solid fa-dice" aria-hidden="true"></i>{{ t('Desafío Nuzlocke con campeones al azar') }}</li>
+                <li><i class="fa-solid fa-skull" aria-hidden="true"></i>{{ t('Reto-Q: 5 partidas por semana o quedas fuera') }}</li>
             </ul>
         </div>
-        <span class="gate-credit">{{ splash.id }} · arte de Riot Games</span>
+        <span class="gate-credit">{{ splash.id }} · {{ t('arte de Riot Games') }}</span>
     </aside>
 
     <section class="gate-panel">
@@ -80,7 +80,7 @@
             const show = input.type === 'password';
             input.type = show ? 'text' : 'password';
             btn.setAttribute('aria-pressed', show);
-            btn.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+            btn.setAttribute('aria-label', show ? T('Ocultar contraseña') : T('Mostrar contraseña'));
             btn.querySelector('i').className = show ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
         });
     });
@@ -99,7 +99,7 @@
     if (meter) {
         const input = meter.closest('.gate-field').querySelector('input');
         const text = document.querySelector('[data-pw-meter-text]');
-        const labels = ['Mínimo 6 caracteres.', 'Débil: suma números o símbolos.', 'Aceptable.', 'Buena.', 'Muy fuerte.'];
+        const labels = [T('Mínimo 6 caracteres.'), T('Débil: suma números o símbolos.'), T('Aceptable.'), T('Buena.'), T('Muy fuerte.')];
         input.addEventListener('input', () => {
             const v = input.value;
             let score = 0;

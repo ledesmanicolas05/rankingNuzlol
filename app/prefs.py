@@ -1,6 +1,8 @@
 """Per-user settings stored as JSON in User.prefs_json, with defaults and validation."""
 import json
 
+from app.i18n import t
+
 RANK_TABS = ('NUZLOL', 'SOLO', 'FLEX')
 # Profile glow tones, all from the existing palette (gold, the hextech/win blue, the Reto-Q red).
 GLOWS = {
@@ -10,7 +12,9 @@ GLOWS = {
 }
 MOTTO_MAX = 60
 
-DEFAULTS = {'motto': '', 'fav_champ': '', 'motion': True, 'rank_tab': 'NUZLOL', 'glow': 'gold'}
+DEFAULTS = {'motto': '', 'fav_champ': '', 'motion': True, 'rank_tab': 'NUZLOL', 'glow': 'gold',
+            # display settings, validated by app/ui.py
+            'theme': None, 'lang': None}
 
 
 def load_prefs(raw):
@@ -20,7 +24,7 @@ def load_prefs(raw):
         data = {}
     if not isinstance(data, dict):
         data = {}
-    return {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS}}
+    return {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS and v is not None}}
 
 
 def clean_prefs(data, is_champion):
@@ -36,7 +40,7 @@ def clean_prefs(data, is_champion):
         return None, 'Datos inválidos.'
     motto = ' '.join(motto.split())
     if len(motto) > MOTTO_MAX:
-        return None, f'El lema puede tener hasta {MOTTO_MAX} caracteres.'
+        return None, t('El lema puede tener hasta {n} caracteres.', n=MOTTO_MAX)
     if fav and not is_champion(fav):
         return None, 'Ese campeón no existe.'
     if tab not in RANK_TABS:

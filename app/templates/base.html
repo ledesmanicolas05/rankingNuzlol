@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="{{ ui.lang }}" data-theme="{{ ui.theme }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="{{ '#efe9f1' if ui.theme == 'light' else '#0b0710' }}">
     <title>{% block title %}{% if title %}{{ title }} · {% endif %}rankingNuzlol{% endblock %}</title>
     {# Link previews (LinkedIn, WhatsApp, Discord...) #}
     {% set og_image = url_for('static', filename='img/og.png', _external=True, _scheme='https') %}
@@ -19,47 +20,108 @@
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo_k.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+    // Defined in <head> so inline page scripts can translate before the shared helpers load.
+    // Translations for strings built in JavaScript (empty in Spanish: the source text is Spanish).
+    window.I18N = {{ i18n_catalog | tojson }};
+    /** T('Texto {n}', {n: 3}) -> translated text with placeholders filled in. */
+    function T(text, values) {
+        let out = window.I18N[text] || text;
+        if (values) out = out.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
+        return out;
+    }
+
+    // Page slide direction: pages follow the menu order. Going to a page further right
+    // slides the current one out to the left (and the reverse going back).
+    (function () {
+        const ORDER = [[/^\/$/, 0], [/^\/retoq/, 1], [/^\/shop/, 2], [/^\/summoner\//, 3], [/^\/settings/, 4]];
+        const rank = (url) => {
+            if (!url) return -1;
+            const path = new URL(url, location.href).pathname;
+            const hit = ORDER.find(([re]) => re.test(path));
+            return hit ? hit[1] : -1;
+        };
+        const direction = (from, to) => {
+            const a = rank(from), b = rank(to);
+            return (a < 0 || b < 0 || a === b) ? null : (b > a ? 'slide-left' : 'slide-right');
+        };
+        const motionOff = () => document.body && document.body.classList.contains('motion-off');
+        const tag = (vt, activation) => {
+            if (!vt || !activation || !activation.entry) return;
+            if (motionOff()) { vt.skipTransition(); return; }
+            const dir = direction(activation.from && activation.from.url, activation.entry.url);
+            const main = document.querySelector('main');
+            if (!dir || !main) return;
+            vt.types.add(dir);
+            main.classList.add('vt-page');
+            vt.finished.finally(() => main.classList.remove('vt-page'));
+        };
+        // Old page (leaving) and new page (arriving) each tag their own half of the transition.
+        window.addEventListener('pageswap', (e) => tag(e.viewTransition, e.activation));
+        window.addEventListener('pagereveal', (e) => tag(e.viewTransition, window.navigation && navigation.activation));
+    })();
+    </script>
     {% block head %}{% endblock %}
 </head>
 <body class="{{ 'mode-retoq' if current_user.is_authenticated and current_user.is_retoq else '' }} {{ 'motion-off' if current_user.is_authenticated and not current_user.prefs.motion }} {% block body_class %}{% endblock %}">
 
-    <div class="site-ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="site-ambient" aria-hidden="true"><canvas id="smoke"></canvas></div>
 
     {% set ep = request.endpoint or '' %}
-    <nav class="navbar-premium" aria-label="Principal">
+    <nav class="navbar-premium" aria-label="{{ t('Principal') }}">
         <div class="nav-inner">
-            <a href="{{ url_for('main.home') }}" class="nav-logo-container" aria-label="rankingNuzlol, inicio">
+            <a href="{{ url_for('main.home') }}" class="nav-logo-container" aria-label="{{ t('rankingNuzlol, inicio') }}">
                 <img src="{{ url_for('static', filename='img/logo_k.png') }}" alt="" class="nav-logo-img">
-                <span class="nav-wordmark">ranking<b>Nuzlol</b></span>
+                <span class="nav-wordmark">{{ t('ranking') }}<b>{{ t('Nuzlol') }}</b></span>
             </a>
 
             <div class="nav-links" data-nav-links>
                 <a href="{{ url_for('main.home') }}" class="nav-link {{ 'is-active' if ep == 'main.home' }}"{% if ep == 'main.home' %} aria-current="page"{% endif %}>
-                    <i class="fa-solid fa-ranking-star" aria-hidden="true"></i><span>Ranking</span></a>
+                    <i class="fa-solid fa-ranking-star" aria-hidden="true"></i><span>{{ t('Ranking') }}</span></a>
                 <a href="{{ url_for('retoq.index') }}" class="nav-link nav-link-retoq {{ 'is-active' if ep.startswith('retoq.') }}"{% if ep.startswith('retoq.') %} aria-current="page"{% endif %}>
-                    <i class="fa-solid fa-skull" aria-hidden="true"></i><span>Reto-Q</span></a>
+                    <i class="fa-solid fa-skull" aria-hidden="true"></i><span>{{ t('Reto-Q') }}</span></a>
                 {% if not (current_user.is_authenticated and current_user.is_retoq) %}
                 <a href="{{ url_for('main.shop') }}" class="nav-link {{ 'is-active' if ep == 'main.shop' }}"{% if ep == 'main.shop' %} aria-current="page"{% endif %}>
-                    <i class="fa-solid fa-gem" aria-hidden="true"></i><span>Tienda</span></a>
+                    <i class="fa-solid fa-gem" aria-hidden="true"></i><span>{{ t('Tienda') }}</span></a>
                 {% endif %}
                 <span class="nav-link-ink" aria-hidden="true"></span>
             </div>
 
             <div class="nav-search-wrapper">
                 <i class="fa-solid fa-magnifying-glass search-lead-icon" aria-hidden="true"></i>
-                <input type="search" id="search-input" class="search-input-field" placeholder="Buscar invocador"
-                       autocomplete="off" aria-label="Buscar invocador">
+                <input type="search" id="search-input" class="search-input-field" placeholder="{{ t('Buscar invocador') }}"
+                       autocomplete="off" aria-label="{{ t('Buscar invocador') }}">
                 <kbd class="search-kbd" aria-hidden="true">/</kbd>
                 <div id="search-results" class="search-dropdown" role="listbox"></div>
             </div>
 
             <div class="nav-user-section">
+            <div class="display-menu">
+                <button type="button" class="nav-icon-btn" id="displayBtn" aria-haspopup="true" aria-expanded="false"
+                        aria-controls="displayPanel" title="{{ t('Pantalla: tema e idioma') }}">
+                    <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
+                    <span class="sr-only">{{ t('Pantalla: tema e idioma') }}</span>
+                </button>
+                <div class="display-panel" id="displayPanel" role="group" aria-label="{{ t('Pantalla') }}" hidden>
+                    <p class="display-label" id="dl-theme">{{ t('Tema') }}</p>
+                    <div class="display-seg" role="radiogroup" aria-labelledby="dl-theme" data-ui-key="theme">
+                        <button type="button" role="radio" data-value="dark"><i class="fa-solid fa-moon" aria-hidden="true"></i>{{ t('Oscuro') }}</button>
+                        <button type="button" role="radio" data-value="light"><i class="fa-solid fa-sun" aria-hidden="true"></i>{{ t('Claro') }}</button>
+                    </div>
+                    <p class="display-label" id="dl-lang">{{ t('Idioma') }}</p>
+                    <div class="display-seg" role="radiogroup" aria-labelledby="dl-lang" data-ui-key="lang">
+                        <button type="button" role="radio" data-value="es" lang="es">{{ t('Español') }}</button>
+                        <button type="button" role="radio" data-value="en" lang="en">{{ t('English') }}</button>
+                    </div>
+                </div>
+            </div>
             {% if current_user.is_authenticated %}
                 <div class="dropdown-container">
-                    {% if not current_user.is_retoq %}<a href="{{ url_for('main.shop') }}" class="nav-points" title="Tus puntos para la tienda"><i class="fa-solid fa-diamond" aria-hidden="true"></i>{{ current_user.points }}</a>{% endif %}
+                    {% if not current_user.is_retoq %}<a href="{{ url_for('main.shop') }}" class="nav-points" title="{{ t('Tus puntos para la tienda') }}"><i class="fa-solid fa-diamond" aria-hidden="true"></i>{{ current_user.points }}</a>{% endif %}
                     <button type="button" class="user-icon-link" id="userMenuBtn" aria-haspopup="true" aria-expanded="false">
                         <span class="user-info-text">
                             <span class="user-name-text">{{ current_user.riot_name }}</span>
@@ -74,23 +136,23 @@
                             <span class="dd-tag">#{{ current_user.riot_tag }}</span>
                         </div>
                         <a href="{{ url_for('main.summoner_profile', name=current_user.riot_name, tag=current_user.riot_tag) }}" class="dropdown-item">
-                            <i class="fa-solid fa-user"></i> Mi perfil
+                            <i class="fa-solid fa-user"></i> {{ t('Mi perfil') }}
                         </a>
                         <a href="{{ url_for('main.settings') }}" class="dropdown-item">
-                            <i class="fa-solid fa-gear"></i> Configuración
+                            <i class="fa-solid fa-gear"></i> {{ t('Configuración') }}
                         </a>
                         <div class="dropdown-divider"></div>
                         <form action="{{ url_for('auth.logout') }}" method="post">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="dropdown-item logout-item">
-                                <i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión
+                                <i class="fa-solid fa-right-from-bracket"></i> {{ t('Cerrar sesión') }}
                             </button>
                         </form>
                     </div>
                 </div>
             {% else %}
-                <a href="{{ url_for('auth.login') }}" class="btn-nav-premium {{ 'is-current' if request.endpoint == 'auth.login' }}"{% if request.endpoint == 'auth.login' %} aria-current="page"{% endif %}>Ingresar</a>
-                <a href="{{ url_for('auth.register') }}" class="btn-nav-premium btn-register-premium {{ 'is-current' if request.endpoint == 'auth.register' }}"{% if request.endpoint == 'auth.register' %} aria-current="page"{% endif %}>Registrarse</a>
+                <a href="{{ url_for('auth.login') }}" class="btn-nav-premium {{ 'is-current' if request.endpoint == 'auth.login' }}"{% if request.endpoint == 'auth.login' %} aria-current="page"{% endif %}>{{ t('Ingresar') }}</a>
+                <a href="{{ url_for('auth.register') }}" class="btn-nav-premium btn-register-premium {{ 'is-current' if request.endpoint == 'auth.register' }}"{% if request.endpoint == 'auth.register' %} aria-current="page"{% endif %}>{{ t('Registrarse') }}</a>
             {% endif %}
             </div>
         </div>
@@ -102,7 +164,7 @@
             {% if messages %}
                 <div class="flash-messages-container">
                     {% for category, message in messages %}
-                        <div class="flash-msg flash-{{ category }}" role="status">{{ message }}</div>
+                        <div class="flash-msg flash-{{ category }}" role="status">{{ t(message) }}</div>
                     {% endfor %}
                 </div>
             {% endif %}
@@ -129,7 +191,7 @@
             method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
             body: JSON.stringify(body || {})
-        }).then(res => res.json().catch(() => ({success: false, message: 'Error del servidor.'})));
+        }).then(res => res.json().catch(() => ({success: false, message: T('Error del servidor.')})));
     }
 
     function showToast(msg, type = 'warning') {
@@ -181,6 +243,58 @@
         });
     })();
 
+    // ---- Display settings: theme and language ----------
+    (function () {
+        const root = document.documentElement;
+        const btn = document.getElementById('displayBtn');
+        const panel = document.getElementById('displayPanel');
+        const current = {theme: root.dataset.theme, lang: root.lang};
+        const sync = () => panel.querySelectorAll('[data-ui-key]').forEach(group => {
+            group.querySelectorAll('[data-value]').forEach(b => {
+                const on = b.dataset.value === current[group.dataset.uiKey];
+                b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1;
+            });
+        });
+        const apply = (key, value) => {
+            if (key === 'theme') {
+                root.dataset.theme = value;
+                document.querySelector('meta[name="theme-color"]').content = value === 'light' ? '#efe9f1' : '#0b0710';
+            }
+        };
+        const save = (key, value) => fetch('/api/ui', {method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
+            body: JSON.stringify({[key]: value})});
+        const choose = (key, value) => {
+            if (current[key] === value) return;
+            current[key] = value; sync();
+            if (key === 'lang') { save(key, value).finally(() => location.reload()); return; }
+            const still = document.body.classList.contains('motion-off') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (key === 'theme' && document.startViewTransition && !still) document.startViewTransition(() => apply(key, value));
+            else apply(key, value);
+            save(key, value);
+        };
+        const setOpen = open => {
+            panel.hidden = !open; btn.setAttribute('aria-expanded', open);
+            if (open) (panel.querySelector('[aria-checked="true"]') || panel.querySelector('button')).focus();
+        };
+        sync();
+        btn.addEventListener('click', e => { e.stopPropagation(); setOpen(panel.hidden); });
+        panel.addEventListener('click', e => {
+            const b = e.target.closest('[data-value]'); if (!b) return;
+            choose(b.closest('[data-ui-key]').dataset.uiKey, b.dataset.value);
+        });
+        panel.addEventListener('keydown', e => {  // arrow keys move inside a radio group
+            const b = e.target.closest('[data-value]'); if (!b) return;
+            const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key]; if (!step) return;
+            e.preventDefault();
+            const items = [...b.parentElement.querySelectorAll('[data-value]')];
+            const next = items[(items.indexOf(b) + step + items.length) % items.length];
+            next.focus(); next.click();
+        });
+        document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) setOpen(false); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { setOpen(false); btn.focus(); } });
+    })();
+
     // ---- User menu ------------------------------------------------------
     (function () {
         const btn = document.getElementById('userMenuBtn');
@@ -213,7 +327,7 @@
             timer = setTimeout(() => {
                 fetch(`/search?q=${encodeURIComponent(q)}`).then(r => r.json()).then(users => {
                     if (!users.length) {
-                        box.innerHTML = '<div class="search-empty">Sin resultados</div>';
+                        box.innerHTML = `<div class="search-empty">${T('Sin resultados')}</div>`;
                     } else {
                         box.innerHTML = users.map(u => `
                             <a class="search-result-item" href="${esc(u.url)}">
@@ -234,5 +348,6 @@
     })();
     </script>
     {% block scripts %}{% endblock %}
+    <script src="{{ url_for('static', filename='js/smoke.js') }}" defer></script>
 </body>
 </html>
