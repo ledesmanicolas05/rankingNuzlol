@@ -23,10 +23,20 @@ def login(client, name, password='secret1'):
 
 
 # --- Auth & security --------------------------------------------------------
+def register(client, fake, name, tag, password='secret1'):
+    """Both sign-up steps: claim the Riot ID, equip the requested icon, verify."""
+    r = client.post('/register', data={'riot_name': name, 'riot_tag': tag,
+                                       'password': password, 'confirm_password': password})
+    assert r.status_code == 302 and r.headers['Location'].endswith('/register/verify')
+    with client.session_transaction() as s:
+        pending = s['pending_reg']
+    fake.icons[pending['puuid']] = pending['icon']
+    return client.post('/register/verify')
+
+
 def test_register_login_case_insensitive(client, fake_riot):
     fake_riot.add_account('Faker', 'KR1')
-    r = client.post('/register', data={'riot_name': 'faker', 'riot_tag': 'kr1',
-                                       'password': 'secret1', 'confirm_password': 'secret1'})
+    r = register(client, fake_riot, 'faker', 'kr1')
     assert r.status_code == 302
     user = User.query.one()
     assert user.riot_name == 'Faker'  # canonical spelling from Riot
@@ -42,6 +52,64 @@ def test_register_rejects_short_password_and_unknown_account(client, fake_riot):
     r = client.post('/register', data={'riot_name': 'Nobody', 'riot_tag': 'X',
                                        'password': 'secret1', 'confirm_password': 'secret1'})
     assert User.query.count() == 0
+
+
+def test_register_needs_the_requested_icon(client, fake_riot):
+    acc = fake_riot.add_account('Faker', 'KR1')
+    client.post('/register', data={'riot_name': 'Faker', 'riot_tag': 'KR1',
+                                   'password': 'secret1', 'confirm_password': 'secret1'})
+    assert User.query.count() == 0  # nothing is created before the icon check
+    with client.session_transaction() as s:
+        icon = s['pending_reg']['icon']
+        assert 'secret1' not in str(s['pending_reg'])  # only the hash is kept
+    assert icon in range(0, 29) and icon != 1  # a starter icon the account is not wearing yet
+    r = client.get('/register/verify')
+    assert r.status_code == 200 and f'profileicon/{icon}.png'.encode() in r.data
+
+    r = client.post('/register/verify')  # still wearing the old icon
+    assert User.query.count() == 0
+    r = client.post('/register/verify', follow_redirects=True)
+    assert b'Espera unos segundos' in r.data  # checks are rate limited
+
+    with client.session_transaction() as s:
+        s['pending_reg']['checked'] = 0
+        s.modified = True
+    fake_riot.icons[acc['puuid']] = icon
+    r = client.post('/register/verify')
+    assert r.status_code == 302 and '/summoner/Faker/KR1' in r.headers['Location']
+    user = User.query.one()
+    assert user.check_password('secret1')
+
+
+def test_register_verify_without_pending_signup_goes_back(client, fake_riot):
+    r = client.post('/register/verify')
+    assert r.status_code == 302 and r.headers['Location'].endswith('/register')
+    assert User.query.count() == 0
+
+
+def test_register_restart_and_expiry(client, fake_riot):
+    fake_riot.add_account('Faker', 'KR1')
+    client.post('/register', data={'riot_name': 'Faker', 'riot_tag': 'KR1',
+                                   'password': 'secret1', 'confirm_password': 'secret1'})
+    assert client.get('/register').status_code == 302  # resumes the pending check
+    assert client.get('/register?restart=1').status_code == 200
+    with client.session_transaction() as s:
+        assert 'pending_reg' not in s
+    client.post('/register', data={'riot_name': 'Faker', 'riot_tag': 'KR1',
+                                   'password': 'secret1', 'confirm_password': 'secret1'})
+    with client.session_transaction() as s:
+        s['pending_reg']['exp'] = 0
+        s.modified = True
+    assert client.get('/register/verify').headers['Location'].endswith('/register')
+
+
+def test_register_lookups_are_rate_limited(client, fake_riot):
+    for _ in range(10):
+        client.post('/register', data={'riot_name': 'Nobody', 'riot_tag': 'X',
+                                       'password': 'secret1', 'confirm_password': 'secret1'})
+    r = client.post('/register', data={'riot_name': 'Nobody', 'riot_tag': 'X',
+                                       'password': 'secret1', 'confirm_password': 'secret1'})
+    assert 'Demasiados intentos de registro'.encode() in r.data
 
 
 def test_cheat_routes_are_gone(client, fake_riot):

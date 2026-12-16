@@ -8,6 +8,7 @@ from app.i18n import t
 from app.constants import LANE_POOLS, NUZLOCKE_LANES, NUZLOCKE_TEAM_SIZE
 from app.models import NuzlockeChampion, NuzlockeRun, User, to_ms, utcnow
 from app.routes.main import NUZLOCKE_HISTORY_FIRST_PAGE, match_card, profile_data
+from app.services import flexroom
 from app.services.sync import recompute_champion_status
 from app.services.riot_api import ddragon
 from app.views_helpers import infinite_roulette
@@ -34,10 +35,10 @@ def _payload():
     return data if isinstance(data, dict) else {}
 
 
-def _add_champion(run, champ_id):
-    slot = run.champions.count() + 1
+def _add_champion(run, champ_id, pool='main'):
+    slot = run.champions.filter_by(pool=pool).count() + 1
     db.session.add(NuzlockeChampion(run_id=run.id, champion_id=champ_id, champion_name=champ_id,
-                                    position_slot=slot, is_alive=True))
+                                    position_slot=slot, is_alive=True, pool=pool))
 
 
 @nuzlocke_bp.route('/start', methods=['POST'])
@@ -173,7 +174,7 @@ def recruit():
     champ = str(_payload().get('champion_id', ''))
     if not run or not run.reward_tier:
         return _fail('No tienes un premio de rango disponible.')
-    if any(not c.is_alive for c in run.champions):
+    if any(not c.is_alive for c in run.main_champions()):
         return _fail('Tienes campeones muertos: usa el premio para revivir.')
     if not ddragon.is_champion(champ):
         return _fail('Campeón desconocido.')
@@ -191,7 +192,7 @@ def revive():
     run = _my_run()
     if not run or not run.reward_tier:
         return _fail('No tienes un premio de rango disponible.')
-    champ = run.champions.filter_by(champion_id=str(_payload().get('champion_id', ''))).first()
+    champ = run.champions.filter_by(champion_id=str(_payload().get('champion_id', '')), pool='main').first()
     if not champ or champ.is_alive:
         return _fail('Ese campeón no está muerto.', 404)
     champ.deaths_tolerated += 1
@@ -200,6 +201,54 @@ def revive():
     recompute_champion_status(run)
     db.session.commit()
     return jsonify({'success': True})
+
+
+# --- Secondary role ----------------------------------------------------------
+def _draw_secondary(run, count):
+    owned = {c.champion_id for c in run.champions}
+    pool = [c for c in LANE_POOLS.get(run.secondary_lane, []) if c not in owned]
+    picks = random.sample(pool, min(count, len(pool)))
+    for champ in picks:
+        _add_champion(run, champ, pool='secondary')
+    return picks
+
+
+@nuzlocke_bp.route('/secondary', methods=['POST'])
+@login_required
+def secondary_pick():
+    """The player picks their secondary lane once; two champions of that lane are drawn for it."""
+    run = _my_run()
+    if not run:
+        return _fail('Necesitas un Nuzlocke activo.')
+    if run.secondary_lane:
+        return _fail('Ya elegiste tu rol secundario.')
+    lane = str(_payload().get('lane', '')).upper()
+    if lane not in NUZLOCKE_LANES or lane == run.lane.upper():
+        return _fail('Elige una línea distinta a la principal.')
+    run.secondary_lane = lane
+    picks = _draw_secondary(run, flexroom.SECONDARY_START)
+    db.session.commit()
+    return jsonify({'success': True, 'lane': lane,
+                    'champions': [{'id': c, 'img': ddragon.champion_img(c)} for c in picks]})
+
+
+@nuzlocke_bp.route('/secondary/bonus', methods=['POST'])
+@login_required
+def secondary_bonus():
+    """Third secondary champion, unlocked once by winning games in the secondary role."""
+    run = _my_run()
+    if not run or not run.secondary_lane:
+        return _fail('Primero elige tu rol secundario.')
+    if run.secondary_bonus_claimed or len(run.secondary_champions()) >= flexroom.SECONDARY_MAX:
+        return _fail('Ya tienes tu tercer campeón secundario.')
+    if flexroom.secondary_wins(run) < flexroom.SECONDARY_BONUS_WINS:
+        return _fail(t('Necesitas {n} victorias en tu rol secundario.', n=flexroom.SECONDARY_BONUS_WINS))
+    picks = _draw_secondary(run, 1)
+    if not picks:
+        return _fail('No quedan campeones para sortear.')
+    run.secondary_bonus_claimed = True
+    db.session.commit()
+    return jsonify({'success': True, 'champions': [{'id': c, 'img': ddragon.champion_img(c)} for c in picks]})
 
 
 # --- History ---------------------------------------------------------------

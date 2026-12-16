@@ -12,7 +12,7 @@ from app import db
 from app.constants import division_value, ladder_score, tier_value
 from app.models import (NuzlockeChampion, NuzlockeMatch, NuzlockeRun, ProfileCache, SoloMatch, SoloStats, User,
                         to_ms, utcnow)
-from app.services import retoq
+from app.services import flexroom, retoq
 from app.services.riot_api import QUEUE_FLEX, QUEUE_SOLO, RiotAPIError, ddragon, riot
 
 log = logging.getLogger(__name__)
@@ -248,19 +248,26 @@ def sync_nuzlocke_matches(user, run):
                 continue
             if info.get('gameCreation', 0) < to_ms(target_run.start_date) - NUZLOCKE_START_BUFFER_MS:
                 continue
-            team = {_norm_champ(c.champion_id) for c in target_run.champions}
-            if _norm_champ(p['championName']) not in team:
+            pools = {_norm_champ(c.champion_id): c.pool for c in target_run.champions}
+            pool = pools.get(_norm_champ(p['championName']))
+            if pool is None:
+                continue
+            counted_as = flexroom.classify_game(target_user, target_run, pool, p, info.get('gameCreation', 0))
+            if counted_as is None:
                 continue
 
             ended_ms = info.get('gameEndTimestamp') or info.get('gameCreation', 0) + info.get('gameDuration', 0) * 1000
-            ignored = target_run.was_paused_at(ended_ms)
+            ignored = target_run.was_paused_at(ended_ms) or counted_as == 'free'
             points = 0
             if p['win'] and not ignored:
-                if target_run.lane.upper() == 'SUPPORT':
+                lane = target_run.secondary_lane if counted_as == 'secondary' else target_run.lane
+                if (lane or '').upper() == 'SUPPORT':
                     points = p['kills'] * 10 - p['deaths'] * 7 + p['assists'] * 10
                 else:
                     points = p['kills'] * 10 - p['deaths'] * 10 + p['assists'] * 5
                 points = max(0, points)
+                if counted_as == 'secondary':  # covering another lane for the group pays more
+                    points = round(points * flexroom.SECONDARY_POINTS_MULT)
                 # SQL-side increment (SET points = points + n): never overwrites a purchase made meanwhile.
                 db.session.execute(sa_update(User).where(User.id == target_user.id)
                                    .values(points=User.points + points))
@@ -268,7 +275,7 @@ def sync_nuzlocke_matches(user, run):
             db.session.add(NuzlockeMatch(
                 run_id=target_run.id, match_id=match_id, champion_name=p['championName'], win=p['win'],
                 kda=f"{p['kills']}/{p['deaths']}/{p['assists']}", date=info['gameCreation'],
-                is_ignored=ignored, points_awarded=points,
+                is_ignored=ignored, points_awarded=points, pool=counted_as,
                 match_data_json=json.dumps({
                     'cs': p['totalMinionsKilled'] + p['neutralMinionsKilled'],
                     'duration': _duration_text(info['gameDuration']),
@@ -372,7 +379,7 @@ def _counted_rows(run_ids):
 def run_summary(run):
     """Aggregates used by the profile and the ranking table."""
     rows = [(n, w, k) for _, n, w, k in _counted_rows([run.id])]
-    return _summarize(run.champions.all(), rows)
+    return _summarize(run.main_champions(), rows)
 
 
 def run_summaries(runs):
@@ -381,7 +388,7 @@ def run_summaries(runs):
     if not ids:
         return {}
     champs, rows = {i: [] for i in ids}, {i: [] for i in ids}
-    for c in (NuzlockeChampion.query.filter(NuzlockeChampion.run_id.in_(ids))
+    for c in (NuzlockeChampion.query.filter(NuzlockeChampion.run_id.in_(ids), NuzlockeChampion.pool == 'main')
               .order_by(NuzlockeChampion.position_slot)):
         champs[c.run_id].append(c)
     for run_id, n, w, k in _counted_rows(ids):

@@ -4,6 +4,7 @@ import pytest
 
 from app import create_app, db
 from app.config import Config
+from app.services import throttle
 from app.services.riot_api import ddragon, riot
 
 
@@ -25,6 +26,7 @@ class FakeRiot:
         self.by_puuid = {}      # (puuid, queue) -> [match ids], newest first
         self.leagues = {}       # puuid -> entries
         self.live = set()
+        self.icons = {}         # puuid -> profileIconId (default 1)
 
     def account_by_riot_id(self, name, tag):
         return self.accounts.get((name.lower(), tag.lower()))
@@ -33,7 +35,7 @@ class FakeRiot:
         return next((a for a in self.accounts.values() if a.get('puuid') == puuid), None)
 
     def summoner_by_puuid(self, puuid):
-        return {'profileIconId': 1, 'summonerLevel': 100}
+        return {'profileIconId': self.icons.get(puuid, 1), 'summonerLevel': 100}
 
     def league_entries(self, puuid):
         return self.leagues.get(puuid, [])
@@ -86,6 +88,7 @@ def fake_riot(monkeypatch):
     ddragon.champ_by_key = {'266': 'Aatrox'}
     ddragon.champ_ids = {'Aatrox', 'Ahri', 'Garen', 'Lux', 'Jinx', 'Thresh', 'Zed', 'Yasuo', 'Ekko', 'Vi'}
     ddragon._loaded_at = time.time()
+    throttle.reset()
     return fake
 
 

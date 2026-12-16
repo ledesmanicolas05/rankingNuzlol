@@ -11,14 +11,14 @@ from sqlalchemy.orm import joinedload
 from sqlalchemy.exc import IntegrityError
 
 from app import db
-from app.constants import LANE_POOLS, OPGG_LANES, ranking_score
+from app.constants import LANE_POOLS, NUZLOCKE_LANES, OPGG_LANES, ranking_score
 from app.forms import ChangePasswordForm
 from app.models import NuzlockeRun, ShopItem, SoloMatch, User, user_items, utcnow
 from app.i18n import t
 from app.prefs import GLOWS, MOTTO_MAX, RANK_TABS, clean_prefs, dump_prefs
 from app.ui import UI_COOKIE, clean_ui, ui_settings
 from app.routes.auth import find_user
-from app.services import retoq
+from app.services import flexroom, retoq
 from app.services.riot_api import QUEUE_FLEX, QUEUE_SOLO, RiotAPIError, ddragon, riot
 from app.services.progress import next_reward
 from app.services.sync import activity_feed, default_profile, graveyard, run_summary, run_summaries, safe_full_update
@@ -195,6 +195,22 @@ def feed_data():
 # ---------------------------------------------------------------------------
 # Profile
 # ---------------------------------------------------------------------------
+def secondary_info(run):
+    """The secondary role card of the profile."""
+    if not run.secondary_lane:
+        return {'lane': None, 'choices': [l for l in NUZLOCKE_LANES if l != run.lane.upper()]}
+    champs = run.secondary_champions()
+    wins = flexroom.secondary_wins(run)
+    return {'lane': run.secondary_lane, 'lane_img': lane_icon(run.secondary_lane), 'champions': champs,
+            'opgg_lane': OPGG_LANES.get(run.secondary_lane, 'jungle'),
+            'alive': sum(1 for c in champs if c.is_alive), 'wins': wins,
+            'goal': flexroom.SECONDARY_BONUS_WINS, 'max': flexroom.SECONDARY_MAX,
+            'bonus_ready': (not run.secondary_bonus_claimed and len(champs) < flexroom.SECONDARY_MAX
+                            and wins >= flexroom.SECONDARY_BONUS_WINS),
+            'bonus_done': run.secondary_bonus_claimed or len(champs) >= flexroom.SECONDARY_MAX,
+            'closed': bool(champs) and not any(c.is_alive for c in champs)}
+
+
 @main_bp.route('/summoner/<name>/<tag>')
 def summoner_profile(name, tag):
     user = find_user(name, tag)
@@ -241,7 +257,8 @@ def summoner_profile(name, tag):
                       'reward_tier': run.reward_tier, 'is_paused': run.is_paused,
                       'opgg_lane': OPGG_LANES.get(run.lane.upper(), 'jungle'),
                       'next_reward': next_reward(run, player['flex_tier'], player['flex_rank'], player['flex_lp']),
-                      'graveyard': graveyard(run, s['champions'])},
+                      'graveyard': graveyard(run, s['champions']),
+                      'secondary': secondary_info(run)},
             nuzlocke_matches=[match_card(m, 'Flex (Nuzlol)') for m in matches[:NUZLOCKE_HISTORY_FIRST_PAGE]],
             has_more_history=len(matches) > NUZLOCKE_HISTORY_FIRST_PAGE,
             nuzlocke_mvp=s['mvp'], is_game_over=s['game_over'], all_alive=s['all_alive'],

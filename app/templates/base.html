@@ -38,7 +38,7 @@
     // Page slide direction: pages follow the menu order. Going to a page further right
     // slides the current one out to the left (and the reverse going back).
     (function () {
-        const ORDER = [[/^\/$/, 0], [/^\/retoq/, 1], [/^\/shop/, 2], [/^\/summoner\//, 3], [/^\/settings/, 4]];
+        const ORDER = [[/^\/$/, 0], [/^\/retoq/, 1], [/^\/sala/, 2], [/^\/shop/, 3], [/^\/summoner\//, 4], [/^\/settings/, 5]];
         const rank = (url) => {
             if (!url) return -1;
             const path = new URL(url, location.href).pathname;
@@ -84,6 +84,8 @@
                     <i class="fa-solid fa-ranking-star" aria-hidden="true"></i><span>{{ t('Ranking') }}</span></a>
                 <a href="{{ url_for('retoq.index') }}" class="nav-link nav-link-retoq {{ 'is-active' if ep.startswith('retoq.') }}"{% if ep.startswith('retoq.') %} aria-current="page"{% endif %}>
                     <i class="fa-solid fa-skull" aria-hidden="true"></i><span>{{ t('Reto-Q') }}</span></a>
+                <a href="{{ url_for('sala.index') }}" class="nav-link {{ 'is-active' if ep.startswith('sala.') }}"{% if ep.startswith('sala.') %} aria-current="page"{% endif %}>
+                    <i class="fa-solid fa-people-group" aria-hidden="true"></i><span>{{ t('Sala Flex') }}</span></a>
                 {% if not (current_user.is_authenticated and current_user.is_retoq) %}
                 <a href="{{ url_for('main.shop') }}" class="nav-link {{ 'is-active' if ep == 'main.shop' }}"{% if ep == 'main.shop' %} aria-current="page"{% endif %}>
                     <i class="fa-solid fa-gem" aria-hidden="true"></i><span>{{ t('Tienda') }}</span></a>

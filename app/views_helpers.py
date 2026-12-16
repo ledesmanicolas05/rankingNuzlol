@@ -12,6 +12,13 @@ def infinite_roulette(user):
         and getattr(user, 'riot_name', '').lower() == name.lower()
 
 
+LANE_LABELS = {'TOP': 'Top', 'JUNGLE': 'Jungla', 'MIDDLE': 'Mid', 'BOTTOM': 'ADC', 'SUPPORT': 'Support'}
+
+
+def lane_label(lane):
+    return LANE_LABELS.get((lane or '').upper(), lane or '')
+
+
 def lane_icon(lane):
     return Config.LANE_ICONS.get((lane or 'FILL').upper(), Config.LANE_ICONS['FILL'])
 
@@ -45,6 +52,7 @@ def register_template_helpers(app):
             'default_icon': ddragon.profile_icon(29),
             'my_icon': icon,
             'lane_icon': lane_icon,
+            'lane_label': lane_label,
             'rank_crest': rank_crest,
             'item_img': ddragon.item_img,
             'champion_img': ddragon.champion_img,

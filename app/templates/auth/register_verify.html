@@ -1,0 +1,31 @@
+{% extends "auth/_gate.html" %}
+
+{% block claim %}{{ t('Súmate al ranking del grupo.') }}{% endblock %}
+{% block heading %}{{ t('Verifica tu cuenta') }}{% endblock %}
+{% block lead %}{{ t('Para probar que') }} <strong>{{ pending.name }} #{{ pending.tag }}</strong> {{ t('es tuya, ponte este ícono de invocador en el cliente de League.') }}{% endblock %}
+
+{% block form %}
+<form class="gate-form" action="{{ url_for('auth.register_verify') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="gate-verify">
+        <img class="gate-verify-icon" src="{{ icon_url }}" width="96" height="96"
+             alt="{{ t('Ícono que tienes que ponerte') }}">
+        <ol class="gate-verify-steps">
+            <li>{{ t('Abre el cliente y haz clic en tu ícono, arriba a la derecha.') }}</li>
+            <li>{{ t('Elige este ícono: es uno de los básicos, todas las cuentas lo tienen.') }}</li>
+            <li>{{ t('Guarda y vuelve aquí para verificar.') }}</li>
+        </ol>
+    </div>
+
+    <p class="gate-note"><i class="fa-solid fa-clock" aria-hidden="true"></i>
+        <span>{{ t('Tienes') }} <strong>{{ minutes_left }} min</strong>{{ t('. Después puedes volver a tu ícono de siempre.') }}</span></p>
+
+    <button type="submit" class="gate-submit" data-idle="Ya lo cambié, verificar" data-busy="Verificando con Riot…">
+        <span class="gate-submit-label">{{ t('Ya lo cambié, verificar') }}</span>
+        <i class="fa-solid fa-arrow-right gate-submit-icon" aria-hidden="true"></i>
+    </button>
+</form>
+{% endblock %}
+
+{% block switch %}{{ t('¿Te equivocaste de cuenta?') }} <a href="{{ url_for('auth.register', restart=1) }}">{{ t('Empezar de nuevo') }}</a>{% endblock %}

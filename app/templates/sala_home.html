@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('Sala Flex') }} · rankingNuzlol{% endblock %}
+
+{% block content %}
+<header class="rank-hero sala-hero">
+    <div>
+        <h1 class="rank-hero-title"><span>{{ t('Sala') }}</span> <em>{{ t('Flex') }}</em></h1>
+        <p class="rank-hero-lead">{{ t('Armá la partida antes de entrar a la cola. Si dos tienen la misma línea, la ruleta decide quién pasa a su rol secundario.') }}</p>
+    </div>
+    <form method="post" action="{{ url_for('sala.create') }}" class="sala-hero-action">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="sala-btn sala-btn-primary"><i class="fa-solid fa-plus" aria-hidden="true"></i>{{ t('Armar partida') }}</button>
+    </form>
+</header>
+
+<section class="sala-wrap">
+    {% if not run %}
+    <p class="sala-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        {{ t('No tenés un Nuzlocke activo: podés sumarte a una sala, pero vas a jugar libre y tus partidas no cuentan.') }}</p>
+    {% elif not run.secondary_lane %}
+    <a class="sala-note sala-note-cta" href="{{ url_for('main.summoner_profile', name=current_user.riot_name, tag=current_user.riot_tag) }}">
+        <i class="fa-solid fa-shuffle" aria-hidden="true"></i>
+        <span>{{ t('Todavía no elegiste tu rol secundario. Sin él, si perdés el sorteo jugás libre.') }}</span>
+        <b>{{ t('Elegirlo en mi perfil') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></b>
+    </a>
+    {% endif %}
+
+    <h2 class="sala-section-title">{{ t('Salas activas') }}</h2>
+    {% if rooms %}
+    <ul class="sala-list">
+        {% for r in rooms %}
+        <li class="sala-list-item">
+            <a class="sala-list-link" href="{{ url_for('sala.room', code=r.code) }}">
+                <span class="sala-code">{{ r.code }}</span>
+                <span class="sala-list-host">{{ t('Armada por {name}', name=r.host.riot_name) }}</span>
+                <span class="sala-avatars" aria-label="{{ t('{a} de {b} jugadores', a=r.members|length, b=size) }}">
+                    {% for u in r.members %}<img src="{{ u.icon }}" alt="" title="{{ u.name }}">{% endfor %}
+                    <span class="sala-count">{{ r.members|length }}/{{ size }}</span>
+                </span>
+                <span class="sala-chip {{ 'is-open' if r.status == 'open' else 'is-locked' }}">{{ t('Abierta') if r.status == 'open' else t('En juego') }}</span>
+            </a>
+            {% if r.status == 'open' and not r.full %}
+            <form method="post" action="{{ url_for('sala.join', code=r.code) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="sala-btn">{{ t('Me sumo') }}</button>
+            </form>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="sala-empty">{{ t('No hay salas abiertas. Armá una y pasale el link al grupo.') }}</p>
+    {% endif %}
+
+    <h2 class="sala-section-title">{{ t('Cómo funciona') }}</h2>
+    <ol class="sala-steps">
+        <li><b>{{ t('Se suman todos') }}</b><span>{{ t('Hasta {n} jugadores por sala. Cada uno lleva su línea principal y su rol secundario.', n=size) }}</span></li>
+        <li><b>{{ t('Ruleta de roles') }}</b><span>{{ t('Si hay líneas repetidas, la ruleta decide quién se queda. El resto pasa a su secundaria, o juega libre si esa también está ocupada.') }}</span></li>
+        <li><b>{{ t('Vale {h} horas', h=session_hours) }}</b><span>{{ t('Las partidas Flex que jueguen en ese tiempo cuentan según el rol que tocó. Fuera de tu rol, la partida no cuenta.') }}</span></li>
+        <li><b>{{ t('Scouting en vivo') }}</b><span>{{ t('En la pantalla de carga aparecen los rivales con su rango, winrate y experiencia con su campeón.') }}</span></li>
+    </ol>
+</section>
+{% endblock %}

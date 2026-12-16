@@ -44,11 +44,13 @@ def create_app(config_class=Config):
     from app.routes.main import main_bp
     from app.routes.nuzlocke import nuzlocke_bp
     from app.routes.retoq import retoq_bp
+    from app.routes.sala import sala_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(nuzlocke_bp)
     app.register_blueprint(retoq_bp)
+    app.register_blueprint(sala_bp)
 
     from app.cli import register_cli
     register_cli(app)

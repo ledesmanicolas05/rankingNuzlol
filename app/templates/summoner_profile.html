@@ -237,6 +237,52 @@
 
                     {% endif %}</div>
 
+                {% set sec = nuzlocke.secondary %}
+                {% if sec.lane or is_owner %}
+                <section class="secondary-role" aria-labelledby="secondary-title">
+                    <header class="history-head">
+                        <h3 class="history-title" id="secondary-title"><i class="fa-solid fa-shuffle" aria-hidden="true"></i> {{ t('Rol secundario') }}</h3>
+                        <span class="history-sub">{{ t('Se juega solo cuando la ruleta de la Sala Flex te manda a otra línea') }}</span>
+                    </header>
+                    {% if not sec.lane %}
+                        <p class="secondary-lead">{{ t('Elegí la línea que cubrís si a otro del grupo le toca la tuya. Te tocan 2 campeones al azar de esa línea, aparte de tu equipo principal.') }}</p>
+                        <div class="secondary-picks" role="group" aria-label="{{ t('Elegí tu rol secundario') }}">
+                            {% for lane in sec.choices %}
+                            <button type="button" class="secondary-pick" onclick="pickSecondary({{ lane|tojson|forceescape }})">
+                                <img src="{{ lane_icon(lane) }}" alt=""><span>{{ t(lane_label(lane)) }}</span>
+                            </button>
+                            {% endfor %}
+                        </div>
+                        <p class="secondary-note">{{ t('Se elige una sola vez por Nuzlocke.') }}</p>
+                    {% else %}
+                        <div class="secondary-body {{ 'is-closed' if sec.closed }}">
+                            <span class="secondary-lane"><img src="{{ sec.lane_img }}" alt="">{{ t(lane_label(sec.lane)) }}</span>
+                            <div class="secondary-champs">
+                                {% for champ in sec.champions %}
+                                <a class="secondary-champ {{ 'is-dead' if not champ.is_alive }}" href="https://www.op.gg/champions/{{ champ.champion_id.lower() }}/build/{{ sec.opgg_lane }}" target="_blank" rel="noopener" title="{{ champ.champion_id }}">
+                                    <img src="{{ champion_img(champ.champion_id) }}" alt="{{ champ.champion_id }}"><span>{{ champ.champion_id }}</span>
+                                </a>
+                                {% endfor %}
+                                {% if not sec.bonus_done %}
+                                <span class="secondary-champ is-locked" title="{{ t('Tercer campeón') }}"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>{{ t('{a}/{b} victorias', a=[sec.wins, sec.goal]|min, b=sec.goal) }}</span></span>
+                                {% endif %}
+                            </div>
+                            {% if sec.closed %}
+                                <p class="secondary-note is-bad">{{ t('Cayeron todos tus secundarios: si perdés el sorteo, jugás libre.') }}</p>
+                            {% elif is_owner and sec.bonus_ready %}
+                                <button type="button" class="reward-card reward-division secondary-bonus" onclick="claimSecondaryBonus(this)">
+                                    <span class="reward-icon"><i class="fa-solid fa-unlock" aria-hidden="true"></i></span>
+                                    <span class="reward-text"><strong>{{ t('¡Ganaste {n} partidas cubriendo otra línea!', n=sec.goal) }}</strong><span>{{ t('Desbloqueá tu tercer campeón secundario.') }}</span></span>
+                                    <span class="reward-cta">{{ t('Desbloquear') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+                                </button>
+                            {% else %}
+                                <p class="secondary-note">{{ t('Cada victoria en el secundario da 25% más de puntos.') }}{% if not sec.bonus_done %} {{ t('Con {n} victorias desbloqueás un tercer campeón.', n=sec.goal) }}{% endif %}</p>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </section>
+                {% endif %}
+
                 {% if nuzlocke.graveyard %}
                 <section class="graveyard" aria-labelledby="graveyard-title">
                     <header class="history-head">
@@ -386,6 +432,22 @@
 </div>
 
 <script>
+    function pickSecondary(lane) {
+        const picks = document.querySelectorAll('.secondary-pick');
+        picks.forEach(b => b.disabled = true);
+        postJSON('/nuzlocke/secondary', {lane}).then(res => {
+            if (!res.success) { showToast(res.message); picks.forEach(b => b.disabled = false); return; }
+            location.reload();
+        });
+    }
+    function claimSecondaryBonus(btn) {
+        btn.disabled = true;
+        postJSON('/nuzlocke/secondary/bonus').then(res => {
+            if (!res.success) { showToast(res.message); btn.disabled = false; return; }
+            location.reload();
+        });
+    }
+
     // ... Variables Globales ...
     var currentSlot = 0;
     var selectedChamps = new Set(); 

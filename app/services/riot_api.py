@@ -3,7 +3,9 @@
 Everything here is stateless with respect to the database; persistence lives in
 app/services/sync.py.
 """
+import json
 import logging
+import os
 import threading
 import time
 from collections import OrderedDict, deque
@@ -11,6 +13,11 @@ from urllib.parse import quote
 
 import requests
 from flask import current_app
+
+try:  # Linux: one budget shared by every process (gunicorn workers + the radar)
+    import fcntl
+except ImportError:  # Windows dev: per-process budget is enough
+    fcntl = None
 
 log = logging.getLogger(__name__)
 
@@ -27,27 +34,73 @@ class RiotAPIError(Exception):
 
 
 class RateLimiter:
-    """Sliding-window limiter, kept under Riot's personal-key limits (20/1s, 100/2min)."""
+    """Sliding-window limiter, kept under Riot's personal-key limits (20/1s, 100/2min).
+
+    On Linux the hits live in a file under the instance folder, locked with flock, so the
+    web workers and the background radar share one budget instead of each spending it."""
 
     def __init__(self, windows=((18, 1.0), (90, 120.0))):
         self.windows = [(limit, period, deque()) for limit, period in windows]
         self.lock = threading.Lock()
 
+    def _shared_path(self):
+        if fcntl is None:
+            return None
+        try:
+            folder = current_app.instance_path
+        except RuntimeError:  # outside an app context
+            return None
+        os.makedirs(folder, exist_ok=True)
+        return os.path.join(folder, 'riot-rate.json')
+
+    def _wait_for(self, hits_per_window, now):
+        wait = 0.0
+        for (limit, period, _), hits in zip(self.windows, hits_per_window):
+            if len(hits) >= limit:
+                wait = max(wait, period - (now - hits[0]))
+        return wait
+
     def acquire(self):
+        path = self._shared_path()
         while True:
             with self.lock:
-                now = time.monotonic()
-                wait = 0.0
-                for limit, period, hits in self.windows:
-                    while hits and now - hits[0] >= period:
-                        hits.popleft()
-                    if len(hits) >= limit:
-                        wait = max(wait, period - (now - hits[0]))
+                if path:
+                    wait = self._acquire_shared(path)
+                else:
+                    now = time.monotonic()
+                    for limit, period, hits in self.windows:
+                        while hits and now - hits[0] >= period:
+                            hits.popleft()
+                    wait = self._wait_for([h for _, _, h in self.windows], now)
+                    if wait <= 0:
+                        for _, _, hits in self.windows:
+                            hits.append(now)
                 if wait <= 0:
-                    for _, _, hits in self.windows:
-                        hits.append(now)
                     return
             time.sleep(min(wait, 5.0))
+
+    def _acquire_shared(self, path):
+        longest = max(period for _, period, _ in self.windows)
+        with open(path, 'a+') as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            try:
+                fh.seek(0)
+                try:
+                    stamps = json.loads(fh.read() or '[]')
+                except ValueError:
+                    stamps = []
+                now = time.time()
+                stamps = [t for t in stamps if now - t < longest]
+                per_window = [[t for t in stamps if now - t < period] for _, period, _ in self.windows]
+                wait = self._wait_for(per_window, now)
+                if wait <= 0:
+                    stamps.append(now)
+                    fh.seek(0)
+                    fh.truncate()
+                    fh.write(json.dumps(stamps))
+                return wait
+            finally:
+                fcntl.flock(fh, fcntl.LOCK_UN)
 
 
 class RiotClient:
@@ -104,6 +157,15 @@ class RiotClient:
     def top_masteries(self, puuid, count=3):
         return self._get(self._platform(
             f'/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/top'), params={'count': count}) or []
+
+    def champion_mastery(self, puuid, champion_key):
+        """Mastery on one champion (numeric key), or None if they never played it."""
+        return self._get(self._platform(
+            f'/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/by-champion/{int(champion_key)}'))
+
+    def active_game(self, puuid):
+        """The game in progress (loading screen onward), or None."""
+        return self._get(self._platform(f'/lol/spectator/v5/active-games/by-summoner/{puuid}'))
 
     def is_in_game(self, puuid):
         return self._get(self._platform(f'/lol/spectator/v5/active-games/by-summoner/{puuid}')) is not None

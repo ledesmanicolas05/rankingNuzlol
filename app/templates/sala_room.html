@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('Sala {code}', code=room.code) }} · rankingNuzlol{% endblock %}
+
+{% block content %}
+<header class="rank-hero sala-hero">
+    <div>
+        <p class="sala-eyebrow">{{ t('Sala Flex') }}</p>
+        <h1 class="rank-hero-title sala-room-title"><span>{{ room.code }}</span> <em id="sala-status-word"></em></h1>
+        <p class="rank-hero-lead" id="sala-lead"></p>
+    </div>
+    <div class="sala-actions" id="sala-actions"></div>
+</header>
+
+<section class="sala-wrap">
+    <div id="sala-conflicts" aria-live="polite"></div>
+    <div class="lobby" id="sala-lobby">
+        <ul class="lobby-row" id="sala-members" aria-label="{{ t('Jugadores de la sala') }}"></ul>
+        <div class="lobby-bar" id="sala-bar" aria-live="polite"></div>
+    </div>
+    <section class="sala-live" id="sala-live" aria-live="polite" hidden></section>
+</section>
+
+<div class="sala-draw" id="sala-draw" hidden role="dialog" aria-modal="true" aria-labelledby="sala-draw-title">
+    <div class="sala-draw-stage">
+        <p class="roulette-eyebrow">{{ t('Ruleta de roles') }}</p>
+        <h2 class="sala-draw-title" id="sala-draw-title"></h2>
+        <div class="sala-draw-reel" id="sala-draw-reel"><span class="sala-draw-name" id="sala-draw-name"></span></div>
+        <p class="sala-draw-result" id="sala-draw-result"></p>
+        <button type="button" class="sala-btn sala-btn-primary" id="sala-draw-skip">{{ t('Saltar') }}</button>
+    </div>
+</div>
+
+<form id="sala-form" method="post" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const CODE = {{ room.code|tojson }};
+    const URLS = {
+        state: {{ url_for('sala.state', code=room.code)|tojson }},
+        join: {{ url_for('sala.join', code=room.code)|tojson }},
+        leave: {{ url_for('sala.leave', code=room.code)|tojson }},
+        draw: {{ url_for('sala.draw', code=room.code)|tojson }},
+    };
+    const SESSION_HOURS = {{ session_hours }};
+    let state = {{ state|tojson }};
+    let drawing = false;
+    const calm = () => document.body.classList.contains('motion-off')
+        || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const $ = (id) => document.getElementById(id);
+    const byId = (id) => state.members.find(m => m.id === id);
+    const LANES = {TOP: 'Top', JUNGLE: 'Jungla', MIDDLE: 'Mid', BOTTOM: 'ADC', SUPPORT: 'Support'};
+    const laneName = (l) => l ? T(LANES[l] || l) : '';
+    const CREST = {{ rank_crest('tierx')|tojson }};
+    const crest = (tier) => CREST.replace('tierx', (tier || 'unranked').toLowerCase());
+    const splashArt = (id) => id ? `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${encodeURIComponent(id)}_0.jpg` : '';
+    const TEAM_SIZE = 5;
+    const LANE_ICONS = {{ config.LANE_ICONS|tojson }};
+    // 'lobby' or 'live': the room jumps to the live view by itself when a new game is found.
+    let view = 'lobby', seenGame = null;
+
+    function post(url) {
+        const f = $('sala-form');
+        f.action = url;
+        f.submit();
+    }
+
+    function streakChip(n) {
+        const lvl = n >= 8 ? 'glitch' : n >= 5 ? 'fire' : n >= 3 ? 'hot' : '';
+        if (!lvl) return '';
+        const word = {hot: T('En racha'), fire: T('En llamas'), glitch: T('Imparable')}[lvl];
+        return `<span class="streak-badge sala-streak streak-${lvl}" title="${esc(T('{n} victorias seguidas', {n}))}"><i class="fa-solid ${lvl === 'glitch' ? 'fa-bolt' : 'fa-fire'}" aria-hidden="true"></i><b>${n >= 15 ? '15+' : n}</b><span class="streak-word">${word}</span></span>`;
+    }
+
+    function rankText(r) {
+        if (!r || !r.tier || r.tier === 'UNRANKED') return T('Sin rango');
+        return `${r.tier.charAt(0) + r.tier.slice(1).toLowerCase()} ${r.rank || ''} · ${r.lp} LP`;
+    }
+
+    function countdown() {
+        if (!state.expires) return '';
+        const left = Math.max(0, state.expires - (state.now + (Date.now() - loadedAt)));
+        const h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000);
+        return T('La sesión vence en {h} h {m} min', {h, m});
+    }
+
+    function renderHeader() {
+        const word = {open: T('abierta'), locked: T('en juego'), closed: T('cerrada')}[state.status];
+        $('sala-status-word').textContent = word;
+        $('sala-lead').textContent = state.status === 'open'
+            ? T('Pasale este link al grupo. Cuando estén todos, quien armó la sala tira la ruleta de roles.')
+            : state.status === 'locked'
+                ? T('Roles sorteados. Las partidas Flex que jueguen juntos cuentan según el rol de cada uno.') + ' ' + countdown()
+                : T('Esta sala ya terminó.');
+        const a = [];
+        if (state.status === 'open') {
+            if (state.is_member) a.push(`<button type="button" class="sala-btn" data-act="leave">${T('Salir')}</button>`);
+        }
+        a.push(`<button type="button" class="sala-btn sala-btn-ghost" data-act="copy"><i class="fa-solid fa-link" aria-hidden="true"></i>${T('Copiar link')}</button>`);
+        $('sala-actions').innerHTML = a.join('');
+    }
+
+    function renderConflicts() {
+        const box = $('sala-conflicts');
+        if (state.status !== 'open' || !state.conflicts.length) { box.innerHTML = ''; return; }
+        box.innerHTML = `<div class="sala-conflicts">${state.conflicts.map(c => {
+            const names = c.users.map(id => esc((byId(id) || {}).name || '?')).join(', ');
+            return `<p><img src="${esc(c.img)}" alt=""><span>${T('{n} en {lane}', {n: c.users.length, lane: laneName(c.lane)})}: <b>${names}</b>. ${T('La ruleta decide quién se queda.')}</span></p>`;
+        }).join('')}</div>`;
+    }
+
+    // ---- Lobby: five tall columns, you in the middle ------------------------
+    function roleBlock(m) {
+        if (state.status === 'open') {
+            if (!m.lane) return `<div class="lobby-role is-free"><span class="lobby-role-name">${T('Juega libre')}</span><small>${T('Sin Nuzlocke')}</small></div>`;
+            const sec = m.secondary
+                ? `<span class="lobby-sec" title="${T('Secundario')}"><img src="${esc(m.secondary_img)}" alt="">${laneName(m.secondary)} <small>${m.secondary_alive}/${m.secondary_total}</small></span>`
+                : `<span class="lobby-sec is-missing">${T('Sin secundario')}</span>`;
+            return `<div class="lobby-role"><img class="lobby-lane" src="${esc(m.lane_img)}" alt=""><span class="lobby-role-name">${laneName(m.lane)} <small>${m.main_alive}/${m.main_total}</small></span>${sec}</div>`;
+        }
+        if (m.role === 'main' || m.role === 'secondary') {
+            const note = m.role === 'main' ? T('principal') : T('secundario · +25% puntos');
+            return `<div class="lobby-role is-${m.role}"><img class="lobby-lane" src="${esc(m.assigned_img)}" alt=""><span class="lobby-role-name">${laneName(m.assigned)}</span><small>${note}</small></div>`;
+        }
+        return `<div class="lobby-role is-free"><span class="lobby-role-name">${T('Juega libre')}</span><small>${T('sus partidas no cuentan')}</small></div>`;
+    }
+
+    function lobbyCard(m) {
+        const tier = (m.flex && m.flex.tier) || 'UNRANKED';
+        const roleCls = state.status === 'open' ? 'waiting' : (m.role || 'free');
+        const champs = m.champions.length
+            ? `<span class="lobby-champs">${m.champions.map(c => `<img src="${esc(c.img)}" alt="${esc(c.id)}" title="${esc(c.id)}" class="${c.alive ? '' : 'is-dead'}">`).join('')}</span>` : '';
+        return `<li class="lobby-slot is-${roleCls}${m.id === state.me ? ' is-me' : ''}" data-tier="${esc(tier.toLowerCase())}">
+            ${m.art ? `<img class="lobby-art" src="${esc(m.art)}" alt="" loading="lazy">` : ''}
+            <span class="lobby-host">${m.is_host ? `<i class="fa-solid fa-crown" aria-hidden="true" title="${T('Armó la sala')}"></i>` : ''}</span>
+            <a class="lobby-id" href="${esc(m.url)}">
+                <span class="lobby-avatar"><img class="lobby-icon" src="${esc(m.icon)}" alt="">
+                    <img class="lobby-crest" src="${esc(crest(tier))}" alt="" onerror="this.remove()">
+                    ${m.is_live ? `<span class="live-dot" title="${T('En partida')}"></span>` : ''}</span>
+                <b class="lobby-name">${esc(m.name)}</b>
+                <span class="lobby-tag">#${esc(m.tag)}</span>
+            </a>
+            <span class="lobby-rank">${esc(rankText(m.flex))}</span>
+            <span class="lobby-streak">${streakChip(m.streak)}</span>
+            ${roleBlock(m)}
+            ${champs}
+        </li>`;
+    }
+
+    function renderMembers() {
+        const mine = state.members.find(m => m.id === state.me);
+        const slots = state.members.filter(m => m !== mine).map(lobbyCard);
+        const open = state.status === 'open';
+        for (let i = state.members.length; i < state.size; i++) {
+            slots.push(open
+                ? `<li class="lobby-slot is-empty"><button type="button" class="lobby-invite" data-act="${state.is_member ? 'copy' : 'join'}"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>${state.is_member ? T('Invitar') : T('Me sumo')}</span></button></li>`
+                : `<li class="lobby-slot is-empty is-closed"><span>${T('Lugar libre')}</span></li>`);
+        }
+        if (mine) slots.splice(Math.min(2, slots.length), 0, lobbyCard(mine));
+        const row = $('sala-members');
+        row.innerHTML = slots.join('');
+        // On narrow screens the row swipes: start with your own column centred.
+        const meEl = row.querySelector('.is-me');
+        if (meEl && row.scrollWidth > row.clientWidth) {
+            row.scrollLeft += meEl.getBoundingClientRect().left - row.getBoundingClientRect().left
+                - (row.clientWidth - meEl.offsetWidth) / 2;
+        }
+    }
+
+    function renderBar() {
+        const bar = $('sala-bar');
+        const n = state.members.length;
+        if (state.status === 'open') {
+            const count = `<span class="lobby-count">${T('{n} de {size} en la sala', {n, size: state.size})}</span>`;
+            if (state.is_host) bar.innerHTML = `<button type="button" class="lobby-go" data-act="draw"><i class="fa-solid fa-dice" aria-hidden="true"></i>${T('Sortear roles')}</button>${count}`;
+            else if (!state.is_member && n < state.size) bar.innerHTML = `<button type="button" class="lobby-go" data-act="join">${T('Me sumo')}</button>${count}`;
+            else bar.innerHTML = `<p class="lobby-wait"><span class="sala-pulse" aria-hidden="true"></span>${T('Esperando que quien armó la sala tire la ruleta')}</p>${count}`;
+        } else if (state.status === 'locked') {
+            bar.innerHTML = state.live
+                ? `<button type="button" class="lobby-go is-live" data-act="view-live"><span class="live-dot" aria-hidden="true"></span>${T('Partida en vivo: ver rivales')}</button>`
+                : `<div class="lobby-searching"><span class="sala-pulse" aria-hidden="true"></span><p><b>${T('Esperando la partida')}</b><span>${T('Cuando entren a la pantalla de carga, la sala pasa sola a la vista de partida.')}</span></p></div>`;
+        } else {
+            bar.innerHTML = '';
+        }
+    }
+
+    // ---- Live game: allies on top, rivals below, five columns each ----------
+    // Main role, games already played today and vision, for every player of both teams.
+    function factsBlock(c) {
+        const ins = c.insights;
+        if (!ins) return `<div class="scout-facts is-loading"><span class="scout-fact"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>${T('Analizando sus partidas…')}</span></div>`;
+        if (ins.unavailable) return `<div class="scout-facts"><span class="scout-fact is-muted"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>${T('Sin datos de sus partidas')}</span></div>`;
+        const facts = [];
+        facts.push(ins.main_role
+            ? `<span class="scout-fact"><img src="${esc(LANE_ICONS[ins.main_role] || LANE_ICONS.FILL)}" alt="">${T('Main {lane}', {lane: laneName(ins.main_role)})}<small>${T('{n} de {m}', {n: ins.main_games, m: ins.sample})}</small></span>`
+            : `<span class="scout-fact is-muted"><i class="fa-solid fa-shuffle" aria-hidden="true"></i>${T('Sin rol definido')}</span>`);
+        const n = ins.games_today || 0;
+        facts.push(n === 0
+            ? `<span class="scout-fact is-good"><i class="fa-solid fa-sun" aria-hidden="true"></i>${T('Primera partida del día')}</span>`
+            : `<span class="scout-fact${n >= 5 ? ' is-bad' : ''}"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>${T('Partida {n} del día', {n: n + 1})}</span>`);
+        if (ins.vision !== null && ins.vision !== undefined) {
+            const word = {good: T('Buena visión'), ok: T('Visión normal'), bad: T('Poca visión')}[ins.vision_tone] || T('Visión normal');
+            facts.push(`<span class="scout-fact${ins.vision_tone === 'ok' ? '' : ' is-' + ins.vision_tone}"><i class="fa-solid fa-eye" aria-hidden="true"></i>${word}<small>${ins.vision.toFixed(1)}/min</small></span>`);
+        } else {
+            facts.push(`<span class="scout-fact is-muted"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i>${T('Sin datos de visión')}</span>`);
+        }
+        return `<div class="scout-facts">${facts.join('')}</div>`;
+    }
+
+    function scoutCard(c, flexQueue) {
+        const r = flexQueue ? (c.flex || c.solo) : (c.solo || c.flex);
+        const games = r ? (r.wins || 0) + (r.losses || 0) : 0;
+        const wr = r && games ? Math.max(0, Math.min(100, Math.round(Number(r.winrate) || 0))) : null;
+        const tier = (r && r.tier) || 'UNRANKED';
+        const wrBlock = wr !== null
+            ? `<div class="scout-wr ${wr >= 55 ? 'is-good' : wr <= 46 ? 'is-bad' : ''}"><b>${wr}%</b><span>${T('{n} partidas', {n: games})}</span></div>
+               <div class="scout-bar" aria-hidden="true"><i style="width:${wr}%"></i></div>`
+            : `<div class="scout-wr"><span>${T('Sin partidas rankeadas')}</span></div>`;
+        const mastery = c.mastery
+            ? `<p class="scout-mastery"><i class="fa-solid fa-medal" aria-hidden="true"></i>${T('Maestría {l}', {l: c.mastery.level})} · ${Math.round(c.mastery.points / 1000)}k</p>`
+            : (c.is_member ? '' : `<p class="scout-mastery is-bad"><i class="fa-solid fa-medal" aria-hidden="true"></i>${T('Nunca lo jugó')}</p>`);
+        const tags = (c.tags || []).map(tg => `<span class="scout-tag is-${tg.tone}">${esc(T(tg.text, {c: tg.champ}))}</span>`).join('');
+        const name = c.profile
+            ? `<a href="/summoner/${encodeURIComponent(c.profile[0])}/${encodeURIComponent(c.profile[1])}">${esc(c.riot_id)}</a>`
+            : esc(c.riot_id || T('Jugador oculto'));
+        return `<li class="scout-card${c.is_member ? ' is-member' : ''}">
+            <div class="scout-art">
+                ${c.champion ? `<img src="${esc(splashArt(c.champion))}" alt="" loading="lazy">` : ''}
+                <span class="scout-champ-name">${esc(c.champion || '?')}</span>
+                ${c.is_member ? `<span class="scout-ours">${T('Del grupo')}</span>` : ''}
+            </div>
+            <div class="scout-body">
+                <p class="scout-name">${name}</p>
+                <p class="scout-rank"><img src="${esc(crest(tier))}" alt="" onerror="this.remove()">${esc(rankText(r))}</p>
+                ${wrBlock}
+                ${factsBlock(c)}
+                ${mastery}
+                ${tags ? `<div class="scout-tags">${tags}</div>` : ''}
+            </div>
+        </li>`;
+    }
+
+    // A team always shows five places: if Riot left someone out, keep the place with a placeholder.
+    function teamRow(cards, side, flexQueue) {
+        const html = cards.slice(0, TEAM_SIZE).map(c => scoutCard(c, flexQueue));
+        while (html.length < TEAM_SIZE) {
+            html.push(`<li class="scout-card is-unknown">
+                <div class="scout-art"><i class="fa-solid fa-user-secret" aria-hidden="true"></i><span class="scout-champ-name">?</span></div>
+                <div class="scout-body"><p class="scout-name">${T('Jugador sin datos')}</p>
+                <p class="scout-note">${T('Riot todavía no mostró a este jugador. Aparece en la próxima actualización.')}</p></div>
+            </li>`);
+        }
+        return `<ul class="scout-row is-${side}">${html.join('')}</ul>`;
+    }
+
+    function clockText() {
+        const g = state.live;
+        if (!g || !g.started) return T('Pantalla de carga');
+        const s = Math.max(0, Math.floor((Date.now() - g.started) / 1000));
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function renderLive() {
+        const box = $('sala-live');
+        const g = state.status === 'locked' ? state.live : null;
+        if (g && g.game_id !== seenGame) { seenGame = g.game_id; view = 'live'; }
+        if (!g) { seenGame = null; view = 'lobby'; }
+        const showLive = !!g && view === 'live';
+        box.hidden = !showLive;
+        $('sala-lobby').hidden = showLive;
+        if (!showLive) return;
+        const flexQueue = g.queue === 440;
+        box.innerHTML = `<header class="sala-live-head">
+                <span class="live-dot" aria-hidden="true"></span><h2>${T('Partida en vivo')}</h2>
+                <span class="sala-live-sub">${flexQueue ? 'Ranked Flex' : 'Ranked 5v5'} · <span id="sala-clock">${clockText()}</span></span>
+                <button type="button" class="sala-btn sala-btn-ghost" data-act="view-lobby"><i class="fa-solid fa-users" aria-hidden="true"></i>${T('Ver la sala')}</button>
+            </header>
+            <h3 class="scout-side is-ally">${T('Tu equipo')}</h3>
+            ${teamRow(g.allies || [], 'ally', flexQueue)}
+            <h3 class="scout-side is-enemy">${T('Rivales')}</h3>
+            ${teamRow(g.enemies || [], 'enemy', flexQueue)}`;
+    }
+
+    let lastShape = '';
+    function render() {
+        renderHeader();
+        // Repaint the cards only when something changed, and play their entrance only once.
+        const shape = JSON.stringify([state.status, state.is_member, state.members, state.conflicts, state.live, view]);
+        if (shape === lastShape) return;
+        if (lastShape) $('sala-members').dataset.ready = '1';
+        lastShape = shape;
+        renderConflicts();
+        renderLive();
+        renderMembers();
+        renderBar();
+    }
+
+    // ---- Draw reveal: every client replays the same result once -------------
+    const seenKey = () => state.draw ? `sala-draw-${CODE}-${state.draw.at}` : null;
+    function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    async function playDraw() {
+        const key = seenKey();
+        if (!key || drawing || localStorage.getItem(key)) return;
+        localStorage.setItem(key, '1');
+        const steps = state.draw.steps || [];
+        if (!steps.length) return;
+        drawing = true;
+        const overlay = $('sala-draw'), title = $('sala-draw-title'), name = $('sala-draw-name'),
+              result = $('sala-draw-result'), reel = $('sala-draw-reel');
+        let skip = false;
+        $('sala-draw-skip').onclick = () => { skip = true; };
+        overlay.hidden = false;
+        for (const step of steps) {
+            if (skip) break;
+            const names = step.candidates.map(id => (byId(id) || {}).name || '?');
+            const winner = (byId(step.winner) || {}).name || '?';
+            title.textContent = step.kind === 'main'
+                ? T('{n} quieren {lane}', {n: names.length, lane: laneName(step.lane)})
+                : T('{n} pasan a {lane}', {n: names.length, lane: laneName(step.lane)});
+            result.textContent = '';
+            reel.classList.remove('is-done');
+            const spins = calm() ? 1 : 22;
+            for (let i = 0; i < spins && !skip; i++) {
+                name.textContent = names[i % names.length];
+                await wait(calm() ? 0 : 50 + i * i * 0.9);
+            }
+            name.textContent = winner;
+            reel.classList.add('is-done');
+            const losers = names.filter(n => n !== winner);
+            result.textContent = step.kind === 'main'
+                ? T('{w} se queda en {lane}. {l} va a su rol secundario.', {w: winner, lane: laneName(step.lane), l: losers.join(', ')})
+                : T('{w} juega {lane}. {l} juega libre.', {w: winner, lane: laneName(step.lane), l: losers.join(', ')});
+            if (!skip) await wait(2200);
+        }
+        overlay.hidden = true;
+        drawing = false;
+    }
+
+    // ---- Actions -----------------------------------------------------------
+    document.querySelector('main').addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        const act = btn.dataset.act;
+        if (act === 'view-live' || act === 'view-lobby') {
+            view = act === 'view-live' ? 'live' : 'lobby';
+            render();
+            window.scrollTo({top: 0, behavior: calm() ? 'auto' : 'smooth'});
+        } else if (act === 'join') post(URLS.join);
+        else if (act === 'leave') post(URLS.leave);
+        else if (act === 'copy') {
+            try { await navigator.clipboard.writeText(location.href); showToast(T('Link copiado.'), 'success'); }
+            catch (err) { showToast(location.href); }
+        } else if (act === 'draw') {
+            btn.disabled = true;
+            const res = await postJSON(URLS.draw);
+            if (!res.success) { showToast(res.message || T('No se pudo sortear.')); btn.disabled = false; return; }
+            await refresh();
+        }
+    });
+
+    let loadedAt = Date.now();
+    async function refresh() {
+        try {
+            const res = await fetch(URLS.state, {headers: {'Accept': 'application/json'}});
+            if (!res.ok) return;
+            state = await res.json();
+            loadedAt = Date.now();
+            render();
+            playDraw();
+        } catch (err) { /* keep the last state on a network blip */ }
+    }
+
+    render();
+    playDraw();
+    setInterval(() => { const el = $('sala-clock'); if (el) el.textContent = clockText(); }, 1000);
+    setInterval(() => { if (!document.hidden && state.status !== 'closed') refresh(); }, 5000);
+})();
+</script>
+{% endblock %}

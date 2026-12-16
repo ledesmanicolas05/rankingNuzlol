@@ -2,6 +2,7 @@ import calendar
 import json
 from datetime import datetime, timezone
 
+import sqlalchemy as sa
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -166,6 +167,9 @@ class NuzlockeRun(db.Model):
     # Pause history as JSON [[start_ms, end_ms or null], ...]. A game is ignored only if it
     # ended inside a window, so pausing after a loss no longer saves the champion.
     pause_windows = db.Column(db.Text, default='[]', server_default='[]', nullable=False)
+    # Secondary role: picked by the player, played only when a Flex room draw sends them there.
+    secondary_lane = db.Column(db.String(20))
+    secondary_bonus_claimed = db.Column(db.Boolean, default=False, server_default=sa.false(), nullable=False)
 
     def _windows(self):
         try:
@@ -187,6 +191,12 @@ class NuzlockeRun(db.Model):
     def was_paused_at(self, ms):
         return any(start <= ms and (end is None or ms < end) for start, end in self._windows())
 
+    def main_champions(self):
+        return self.champions.filter_by(pool='main').all()
+
+    def secondary_champions(self):
+        return self.champions.filter_by(pool='secondary').all()
+
     champions = db.relationship('NuzlockeChampion', backref='run', lazy='dynamic', cascade='all, delete-orphan',
                                 order_by='NuzlockeChampion.position_slot')
     matches = db.relationship('NuzlockeMatch', backref='run', lazy='dynamic', cascade='all, delete-orphan',
@@ -203,6 +213,7 @@ class NuzlockeChampion(db.Model):
     is_alive = db.Column(db.Boolean, default=True, nullable=False)
     deaths_tolerated = db.Column(db.Integer, default=0, nullable=False)  # times revived
     revived_at = db.Column(db.BigInteger)  # epoch ms; only losses after this count
+    pool = db.Column(db.String(10), default='main', server_default='main', nullable=False)  # main | secondary
 
 
 class NuzlockeMatch(db.Model):
@@ -217,6 +228,8 @@ class NuzlockeMatch(db.Model):
     date = db.Column(db.BigInteger)
     points_awarded = db.Column(db.Integer, default=0, nullable=False)
     match_data_json = db.Column(db.Text)
+    # main | secondary | free (free: played outside the role a Flex room assigned; never counts)
+    pool = db.Column(db.String(10), default='main', server_default='main', nullable=False)
 
 
 class SoloMatch(db.Model):
@@ -244,3 +257,34 @@ class ShopItem(db.Model):
     type = db.Column(db.String(20), nullable=False)  # 'border' | 'background'
     image_url = db.Column(db.String(100), unique=True, nullable=False)
     price = db.Column(db.Integer, default=500, nullable=False)
+
+
+class FlexRoom(db.Model):
+    """A group about to queue Flex together. Its draw decides who plays their secondary role."""
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(8), unique=True, nullable=False)
+    host_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    status = db.Column(db.String(10), default='open', nullable=False)  # open | locked | closed
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    locked_at = db.Column(db.DateTime)
+    expires_at = db.Column(db.DateTime)
+    draw_json = db.Column(db.Text)        # what the draw decided, replayed by every client
+    live_game_id = db.Column(db.BigInteger)
+    live_json = db.Column(db.Text)        # scouting of the game in progress
+    live_checked_at = db.Column(db.DateTime)
+
+    host = db.relationship('User', foreign_keys=[host_id])
+    members = db.relationship('FlexRoomMember', backref='room', lazy='dynamic', cascade='all, delete-orphan',
+                              order_by='FlexRoomMember.joined_at')
+
+
+class FlexRoomMember(db.Model):
+    __table_args__ = (db.UniqueConstraint('room_id', 'user_id', name='flex_room_member_unique'),)
+    id = db.Column(db.Integer, primary_key=True)
+    room_id = db.Column(db.Integer, db.ForeignKey('flex_room.id'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    joined_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    role = db.Column(db.String(10))   # main | secondary | free, set by the draw
+    lane = db.Column(db.String(20))   # lane to play after the draw (None for free)
+
+    user = db.relationship('User')
