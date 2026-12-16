@@ -15,6 +15,7 @@ from app.services.riot_api import QUEUE_FLEX, RiotAPIError, ddragon, riot
 log = logging.getLogger(__name__)
 
 ROOM_SIZE = 5
+MIN_DRAW_PLAYERS = 2                  # a draw needs a group, not one player alone
 OPEN_ROOM_TTL = timedelta(hours=2)    # an open room nobody locked disappears after this
 SESSION_LENGTH = timedelta(hours=4)   # how long a draw keeps deciding the roles
 LIVE_CHECK_EVERY = timedelta(seconds=30)
@@ -72,7 +73,8 @@ def live_rooms():
 def room_of(user):
     """The live room the user is in, if any."""
     for room in (FlexRoom.query.join(FlexRoomMember, FlexRoomMember.room_id == FlexRoom.id)
-                 .filter(FlexRoomMember.user_id == user.id, FlexRoom.status != 'closed')
+                 .filter(FlexRoomMember.user_id == user.id, FlexRoomMember.left_at.is_(None),
+                         FlexRoom.status != 'closed')
                  .order_by(FlexRoom.created_at.desc())):
         if room_is_live(room):
             return room
@@ -93,14 +95,55 @@ def create_room(host):
     return room
 
 
-def leave_room(room, user):
-    """Only before the draw. The host hands the room over; an empty room closes."""
-    FlexRoomMember.query.filter_by(room_id=room.id, user_id=user.id).delete()
+def leave_room(room, user, now=None):
+    """Before the draw the member is simply removed. After it they are marked as gone, so the games
+    they played inside keep their role. The host hands the room over; an empty room closes."""
+    now = now or utcnow()
+    member = FlexRoomMember.query.filter_by(room_id=room.id, user_id=user.id, left_at=None).first()
+    if member is None:
+        return
+    if room.status == 'open':
+        db.session.delete(member)
+    else:
+        member.left_at = now
+    db.session.flush()
     rest = room.members.all()
     if not rest:
-        room.status = 'closed'
+        close_room(room, now)
     elif room.host_id == user.id:
         room.host_id = rest[0].user_id
+
+
+def close_room(room, now=None):
+    """End the room for everyone. Games played before this moment still count with their roles."""
+    now = now or utcnow()
+    if room.status == 'locked' and room.expires_at and room.expires_at > now:
+        room.expires_at = now
+    room.status = 'closed'
+
+
+def join_room(room, user, now=None):
+    """Add a player. In a room that was already drawn they get whatever is still free: their main
+    lane, else their secondary lane, else a free game (no roulette for latecomers)."""
+    now = now or utcnow()
+    member = FlexRoomMember.query.filter_by(room_id=room.id, user_id=user.id).first()
+    if member is None:
+        member = FlexRoomMember(room_id=room.id, user_id=user.id, joined_at=now)
+        db.session.add(member)
+    else:  # coming back after leaving
+        member.joined_at, member.left_at = now, None
+    member.role, member.lane = None, None
+    if room.status == 'locked':
+        db.session.flush()
+        run = None if user.is_retoq else user.active_run()
+        taken = {m.lane for m in room.members if m.lane and m.user_id != user.id}
+        if run and run.lane.upper() not in taken:
+            member.role, member.lane = 'main', run.lane.upper()
+        elif _secondary_ready(run) and run.secondary_lane.upper() not in taken:
+            member.role, member.lane = 'secondary', run.secondary_lane.upper()
+        else:
+            member.role = 'free'
+    return member
 
 
 # ---------------------------------------------------------------------------
@@ -168,7 +211,10 @@ def assignment_at(user_id, game_ms):
     at = ms_to_dt(game_ms)
     return (FlexRoomMember.query.join(FlexRoom, FlexRoomMember.room_id == FlexRoom.id)
             .filter(FlexRoomMember.user_id == user_id, FlexRoom.locked_at.isnot(None),
-                    FlexRoom.locked_at <= at, FlexRoom.expires_at >= at)
+                    FlexRoom.locked_at <= at, FlexRoom.expires_at >= at,
+                    # inside the room when the game started: drawn or joined before it, not gone yet
+                    FlexRoomMember.joined_at <= at,
+                    or_(FlexRoomMember.left_at.is_(None), FlexRoomMember.left_at >= at))
             .order_by(FlexRoom.locked_at.desc()).first())
 
 

@@ -487,5 +487,19 @@
  "Buena visión": "Good vision",
  "Visión normal": "Average vision",
  "Poca visión": "Poor vision",
- "Sin datos de visión": "No vision data"
+ "Sin datos de visión": "No vision data",
+ "Te tocó tu línea principal.": "You got your main lane.",
+ "Te tocó tu línea secundaria.": "You got your secondary lane.",
+ "Las líneas que podías jugar ya estaban tomadas: jugás libre.": "The lanes you could play were taken: you play free.",
+ "Solo quien armó la sala puede terminarla.": "Only the host can end the room.",
+ "Sesión terminada. Las partidas que jugaron hasta ahora quedan contadas.": "Session ended. The games you played so far still count.",
+ "Hacen falta al menos {n} jugadores para sortear.": "You need at least {n} players to draw.",
+ "Hacen falta al menos {n} jugadores para sortear. Pasales el link.": "You need at least {n} players to draw. Share the link.",
+ "Cerrar sala": "Close room",
+ "Terminar sesión": "End session",
+ "Los roles ya se sortearon: te toca la línea que quede libre.": "Roles were already drawn: you get whichever lane is still free.",
+ "¿Salir de la sala? Desde ahora tus partidas dejan de contar con el rol que te tocó.": "Leave the room? From now on your games stop counting with your drawn role.",
+ "¿Salir de la sala?": "Leave the room?",
+ "¿Terminar la sesión para todos? Las partidas que ya jugaron quedan contadas.": "End the session for everyone? The games already played still count.",
+ "¿Cerrar la sala para todos?": "Close the room for everyone?"
 }

@@ -42,6 +42,7 @@
         state: {{ url_for('sala.state', code=room.code)|tojson }},
         join: {{ url_for('sala.join', code=room.code)|tojson }},
         leave: {{ url_for('sala.leave', code=room.code)|tojson }},
+        end: {{ url_for('sala.end', code=room.code)|tojson }},
         draw: {{ url_for('sala.draw', code=room.code)|tojson }},
     };
     const SESSION_HOURS = {{ session_hours }};
@@ -95,8 +96,9 @@
                 ? T('Roles sorteados. Las partidas Flex que jueguen juntos cuentan según el rol de cada uno.') + ' ' + countdown()
                 : T('Esta sala ya terminó.');
         const a = [];
-        if (state.status === 'open') {
-            if (state.is_member) a.push(`<button type="button" class="sala-btn" data-act="leave">${T('Salir')}</button>`);
+        if (state.status !== 'closed') {
+            if (state.is_member) a.push(`<button type="button" class="sala-btn" data-act="leave"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>${T('Salir')}</button>`);
+            if (state.is_host) a.push(`<button type="button" class="sala-btn sala-btn-danger" data-act="end"><i class="fa-solid fa-power-off" aria-hidden="true"></i>${state.status === 'open' ? T('Cerrar sala') : T('Terminar sesión')}</button>`);
         }
         a.push(`<button type="button" class="sala-btn sala-btn-ghost" data-act="copy"><i class="fa-solid fa-link" aria-hidden="true"></i>${T('Copiar link')}</button>`);
         $('sala-actions').innerHTML = a.join('');
@@ -152,7 +154,7 @@
     function renderMembers() {
         const mine = state.members.find(m => m.id === state.me);
         const slots = state.members.filter(m => m !== mine).map(lobbyCard);
-        const open = state.status === 'open';
+        const open = state.status !== 'closed';
         for (let i = state.members.length; i < state.size; i++) {
             slots.push(open
                 ? `<li class="lobby-slot is-empty"><button type="button" class="lobby-invite" data-act="${state.is_member ? 'copy' : 'join'}"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>${state.is_member ? T('Invitar') : T('Me sumo')}</span></button></li>`
@@ -174,9 +176,12 @@
         const n = state.members.length;
         if (state.status === 'open') {
             const count = `<span class="lobby-count">${T('{n} de {size} en la sala', {n, size: state.size})}</span>`;
-            if (state.is_host) bar.innerHTML = `<button type="button" class="lobby-go" data-act="draw"><i class="fa-solid fa-dice" aria-hidden="true"></i>${T('Sortear roles')}</button>${count}`;
+            if (state.is_host && n < state.min_players) bar.innerHTML = `<button type="button" class="lobby-go" disabled><i class="fa-solid fa-dice" aria-hidden="true"></i>${T('Sortear roles')}</button><span class="lobby-count">${T('Hacen falta al menos {n} jugadores para sortear. Pasales el link.', {n: state.min_players})}</span>`;
+            else if (state.is_host) bar.innerHTML = `<button type="button" class="lobby-go" data-act="draw"><i class="fa-solid fa-dice" aria-hidden="true"></i>${T('Sortear roles')}</button>${count}`;
             else if (!state.is_member && n < state.size) bar.innerHTML = `<button type="button" class="lobby-go" data-act="join">${T('Me sumo')}</button>${count}`;
             else bar.innerHTML = `<p class="lobby-wait"><span class="sala-pulse" aria-hidden="true"></span>${T('Esperando que quien armó la sala tire la ruleta')}</p>${count}`;
+        } else if (state.status === 'locked' && !state.is_member && n < state.size) {
+            bar.innerHTML = `<button type="button" class="lobby-go" data-act="join">${T('Me sumo')}</button><span class="lobby-count">${T('Los roles ya se sortearon: te toca la línea que quede libre.')}</span>`;
         } else if (state.status === 'locked') {
             bar.innerHTML = state.live
                 ? `<button type="button" class="lobby-go is-live" data-act="view-live"><span class="live-dot" aria-hidden="true"></span>${T('Partida en vivo: ver rivales')}</button>`
@@ -349,7 +354,17 @@
             render();
             window.scrollTo({top: 0, behavior: calm() ? 'auto' : 'smooth'});
         } else if (act === 'join') post(URLS.join);
-        else if (act === 'leave') post(URLS.leave);
+        else if (act === 'leave') {
+            const msg = state.status === 'locked'
+                ? T('¿Salir de la sala? Desde ahora tus partidas dejan de contar con el rol que te tocó.')
+                : T('¿Salir de la sala?');
+            if (confirm(msg)) post(URLS.leave);
+        } else if (act === 'end') {
+            const msg = state.status === 'locked'
+                ? T('¿Terminar la sesión para todos? Las partidas que ya jugaron quedan contadas.')
+                : T('¿Cerrar la sala para todos?');
+            if (confirm(msg)) post(URLS.end);
+        }
         else if (act === 'copy') {
             try { await navigator.clipboard.writeText(location.href); showToast(T('Link copiado.'), 'success'); }
             catch (err) { showToast(location.href); }

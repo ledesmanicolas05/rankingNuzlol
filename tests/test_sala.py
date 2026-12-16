@@ -35,6 +35,8 @@ def locked_room(*members_roles):
         m.role, m.lane = role, lane
     now = utcnow() - timedelta(minutes=30)
     room.status, room.locked_at, room.expires_at = 'locked', now, now + flexroom.SESSION_LENGTH
+    for m in room.members:
+        m.joined_at = now - timedelta(minutes=1)  # they were all there for the draw
     db.session.commit()
     return room
 
@@ -230,3 +232,66 @@ def test_today_starts_at_midnight_in_argentina():
     # 02:00 UTC is still 23:00 of the day before in Argentina.
     start = flexroom.today_start(datetime(2026, 12, 16, 2, 0))
     assert (start.year, start.month, start.day, start.hour) == (2026, 12, 15, 0)
+
+
+# --- Leaving, ending and joining late ---------------------------------------------
+def test_draw_needs_at_least_two_players(client, fake_riot):
+    make_user(fake_riot, 'Ana')
+    login(client, 'Ana')
+    code = client.post('/sala/crear').headers['Location'].rsplit('/', 1)[-1]
+    r = client.post(f'/sala/{code}/sortear')
+    assert r.status_code == 400 and FlexRoom.query.one().status == 'open'
+
+
+def test_leaving_after_the_draw_keeps_earlier_games(client, fake_riot):
+    ana, beto = make_user(fake_riot, 'Ana'), make_user(fake_riot, 'Beto')
+    give_run(ana, 'MIDDLE')
+    room = locked_room((ana, 'main', 'MIDDLE'), (beto, 'free', None))
+    before = to_ms(utcnow() - timedelta(minutes=10))
+    login(client, 'Ana')
+    client.post(f'/sala/{room.code}/salir')
+    after = to_ms(utcnow() + timedelta(minutes=1))
+    assert flexroom.assignment_at(ana.id, before).role == 'main'  # played inside: keeps the role
+    assert flexroom.assignment_at(ana.id, after) is None            # after leaving: counts as before
+    assert room.host_id == beto.id and room.status == 'locked'      # the crown moves on
+    assert flexroom.room_of(ana) is None
+    assert client.post('/sala/crear').status_code == 302 and flexroom.room_of(ana) is not None
+
+
+def test_last_one_leaving_closes_the_room(app, fake_riot):
+    ana = make_user(fake_riot, 'Ana')
+    room = locked_room((ana, 'free', None))
+    flexroom.leave_room(room, ana)
+    db.session.commit()
+    assert room.status == 'closed'
+
+
+def test_host_ends_the_session_for_everyone(client, fake_riot):
+    ana, beto = make_user(fake_riot, 'Ana'), make_user(fake_riot, 'Beto')
+    room = locked_room((ana, 'free', None), (beto, 'free', None))
+    login(client, 'Beto')
+    client.post(f'/sala/{room.code}/terminar')
+    assert room.status == 'locked'  # only the host can end it
+    client.post('/logout')
+    login(client, 'Ana')
+    client.post(f'/sala/{room.code}/terminar')
+    assert room.status == 'closed' and room.expires_at <= utcnow()
+    assert flexroom.room_of(ana) is None and flexroom.room_of(beto) is None
+
+
+def test_joining_after_the_draw_takes_what_is_free(client, fake_riot):
+    ana, beto, caro = (make_user(fake_riot, n) for n in ('Ana', 'Beto', 'Caro'))
+    give_run(ana, 'MIDDLE')
+    give_run(beto, 'TOP')
+    give_run(caro, 'MIDDLE')
+    room = locked_room((ana, 'main', 'MIDDLE'))
+    login(client, 'Beto')
+    client.post(f'/sala/{room.code}/unirse')
+    client.post('/logout')
+    login(client, 'Caro')
+    client.post(f'/sala/{room.code}/unirse')
+    roles = {m.user_id: (m.role, m.lane) for m in room.members}
+    assert roles[beto.id] == ('main', 'TOP')
+    assert roles[caro.id] == ('free', None)  # Mid is Ana's and Caro has no secondary
+    # Games from before they joined do not count with the room role.
+    assert flexroom.assignment_at(beto.id, to_ms(utcnow() - timedelta(minutes=20))) is None

@@ -3345,6 +3345,8 @@ body.motion-off .ranking-row > td, body.motion-off .ranking-row, body.motion-off
 .sala-btn-primary:hover { background: var(--gold-hi); border-color: var(--gold-hi); }
 :root[data-theme="light"] .sala-btn-primary { color: #fff; }
 .sala-btn-ghost { background: none; }
+.sala-btn-danger { background: none; border-color: rgb(var(--red-rgb) / .55); color: var(--red-soft); }
+.sala-btn-danger:hover { border-color: var(--red); color: var(--red); }
 .sala-btn-spin { box-shadow: 0 0 0 0 rgb(var(--gold-rgb) / .5); animation: spinCall 2.2s ease-out infinite; }
 
 .sala-note {

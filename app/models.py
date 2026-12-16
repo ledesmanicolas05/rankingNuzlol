@@ -274,8 +274,14 @@ class FlexRoom(db.Model):
     live_checked_at = db.Column(db.DateTime)
 
     host = db.relationship('User', foreign_keys=[host_id])
-    members = db.relationship('FlexRoomMember', backref='room', lazy='dynamic', cascade='all, delete-orphan',
+    # Who is in the room now. Members who left after the draw keep their row (with left_at) so the
+    # games they played while inside still count with their role.
+    members = db.relationship('FlexRoomMember', lazy='dynamic', viewonly=True,
+                              primaryjoin='and_(FlexRoom.id == FlexRoomMember.room_id, '
+                                          'FlexRoomMember.left_at.is_(None))',
                               order_by='FlexRoomMember.joined_at')
+    all_members = db.relationship('FlexRoomMember', backref='room', lazy='dynamic', cascade='all, delete-orphan',
+                                  order_by='FlexRoomMember.joined_at')
 
 
 class FlexRoomMember(db.Model):
@@ -286,5 +292,6 @@ class FlexRoomMember(db.Model):
     joined_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     role = db.Column(db.String(10))   # main | secondary | free, set by the draw
     lane = db.Column(db.String(20))   # lane to play after the draw (None for free)
+    left_at = db.Column(db.DateTime)  # set when they leave a room that was already drawn
 
     user = db.relationship('User')

@@ -6,7 +6,7 @@ from flask_login import current_user, login_required
 
 from app import db
 from app.i18n import t
-from app.models import FlexRoom, FlexRoomMember, utcnow
+from app.models import FlexRoom, utcnow
 from app.routes.main import profile_data, win_streaks
 from app.services import flexroom
 from app.services.riot_api import DDRAGON, ddragon
@@ -67,6 +67,7 @@ def room_state(room):
         'code': room.code, 'status': room.status if live else 'closed',
         'host': room.host_id, 'me': current_user.id, 'is_member': me is not None,
         'is_host': room.host_id == current_user.id, 'size': flexroom.ROOM_SIZE,
+        'min_players': flexroom.MIN_DRAW_PLAYERS,
         'members': [_member_card(m, room, streaks) for m in members],
         'conflicts': [{'lane': lane, 'img': lane_icon(lane), 'users': ids} for lane, ids in lanes.items() if len(ids) > 1],
         'draw': json.loads(room.draw_json) if room.draw_json else None,
@@ -122,7 +123,7 @@ def state(code):
 @login_required
 def join(code):
     room = _room_or_404(code)
-    if room.status != 'open' or not flexroom.room_is_live(room):
+    if room.status == 'closed' or not flexroom.room_is_live(room):
         flash(t('Esta sala ya no acepta jugadores.'), 'warning')
     elif room.members.filter_by(user_id=current_user.id).first():
         pass
@@ -131,8 +132,12 @@ def join(code):
     elif room.members.count() >= flexroom.ROOM_SIZE:
         flash(t('La sala está llena.'), 'warning')
     else:
-        db.session.add(FlexRoomMember(room_id=room.id, user_id=current_user.id, joined_at=utcnow()))
+        member = flexroom.join_room(room, current_user)
         db.session.commit()
+        if room.status == 'locked':
+            note = {'main': t('Te tocó tu línea principal.'), 'secondary': t('Te tocó tu línea secundaria.'),
+                    'free': t('Las líneas que podías jugar ya estaban tomadas: jugás libre.')}[member.role]
+            flash(note, 'success' if member.role != 'free' else 'warning')
     return redirect(url_for('sala.room', code=room.code))
 
 
@@ -140,12 +145,23 @@ def join(code):
 @login_required
 def leave(code):
     room = _room_or_404(code)
-    if room.status != 'open':
-        flash(t('Después del sorteo no se puede salir: la sesión dura hasta que vence.'), 'warning')
-        return redirect(url_for('sala.room', code=room.code))
     if room.members.filter_by(user_id=current_user.id).first():
         flexroom.leave_room(room, current_user)
         db.session.commit()
+    return redirect(url_for('sala.index'))
+
+
+@sala_bp.route('/<code>/terminar', methods=['POST'])
+@login_required
+def end(code):
+    room = _room_or_404(code)
+    if room.host_id != current_user.id:
+        flash(t('Solo quien armó la sala puede terminarla.'), 'warning')
+        return redirect(url_for('sala.room', code=room.code))
+    if room.status != 'closed':
+        flexroom.close_room(room)
+        db.session.commit()
+        flash(t('Sesión terminada. Las partidas que jugaron hasta ahora quedan contadas.'), 'success')
     return redirect(url_for('sala.index'))
 
 
@@ -157,6 +173,9 @@ def draw(code):
         return jsonify({'success': False, 'message': t('Solo quien armó la sala puede sortear.')}), 403
     if room.status != 'open' or not flexroom.room_is_live(room):
         return jsonify({'success': False, 'message': t('Esta sala ya se sorteó.')}), 400
+    if room.members.count() < flexroom.MIN_DRAW_PLAYERS:
+        return jsonify({'success': False, 'message': t('Hacen falta al menos {n} jugadores para sortear.',
+                                                         n=flexroom.MIN_DRAW_PLAYERS)}), 400
     flexroom.draw_roles(room)
     db.session.commit()
     return jsonify({'success': True})
