@@ -6,7 +6,7 @@ from flask_login import current_user, login_required
 from app import db
 from app.i18n import t
 from app.constants import LANE_POOLS, NUZLOCKE_LANES, NUZLOCKE_TEAM_SIZE
-from app.models import NuzlockeChampion, NuzlockeRun, User, to_ms, utcnow
+from app.models import NuzlockeChampion, NuzlockeMatch, NuzlockeRun, User, to_ms, utcnow
 from app.routes.main import NUZLOCKE_HISTORY_FIRST_PAGE, match_card, profile_data
 from app.services import flexroom
 from app.services.sync import recompute_champion_status
@@ -204,19 +204,32 @@ def revive():
 
 
 # --- Secondary role ----------------------------------------------------------
-def _draw_secondary(run, count):
-    owned = {c.champion_id for c in run.champions}
-    pool = [c for c in LANE_POOLS.get(run.secondary_lane, []) if c not in owned]
-    picks = random.sample(pool, min(count, len(pool)))
-    for champ in picks:
-        _add_champion(run, champ, pool='secondary')
-    return picks
+def secondary_choices(run, lane):
+    """Champions of that lane the player may take as secondary: not already in their main team."""
+    owned = {c.champion_id for c in run.champions.filter_by(pool='main')}
+    return [c for c in LANE_POOLS.get(lane, []) if c not in owned]
+
+
+def _chosen_champions(run, lane, count, exclude=()):
+    """The champions the player picked in the request, or (None, error message)."""
+    raw = _payload().get('champions')
+    picks = [str(c) for c in raw] if isinstance(raw, list) else []
+    if len(picks) != count or len(set(picks)) != count:
+        return None, t('Elegí {n} campeones.', n=count) if count > 1 else t('Elegí un campeón.')
+    allowed = set(secondary_choices(run, lane)) - set(exclude)
+    if any(c not in allowed for c in picks):
+        return None, t('Ese campeón no se puede elegir para esa línea.')
+    return picks, None
+
+
+def _champions_json(picks):
+    return [{'id': c, 'img': ddragon.champion_img(c)} for c in picks]
 
 
 @nuzlocke_bp.route('/secondary', methods=['POST'])
 @login_required
 def secondary_pick():
-    """The player picks their secondary lane once; two champions of that lane are drawn for it."""
+    """The player picks their secondary lane once, and the two champions of that lane they want for it."""
     run = _my_run()
     if not run:
         return _fail('Necesitas un Nuzlocke activo.')
@@ -225,11 +238,36 @@ def secondary_pick():
     lane = str(_payload().get('lane', '')).upper()
     if lane not in NUZLOCKE_LANES or lane == run.lane.upper():
         return _fail('Elige una línea distinta a la principal.')
+    picks, error = _chosen_champions(run, lane, flexroom.SECONDARY_START)
+    if error:
+        return _fail(error)
     run.secondary_lane = lane
-    picks = _draw_secondary(run, flexroom.SECONDARY_START)
+    for champ in picks:
+        _add_champion(run, champ, pool='secondary')
     db.session.commit()
-    return jsonify({'success': True, 'lane': lane,
-                    'champions': [{'id': c, 'img': ddragon.champion_img(c)} for c in picks]})
+    return jsonify({'success': True, 'lane': lane, 'champions': _champions_json(picks)})
+
+
+@nuzlocke_bp.route('/secondary/champions', methods=['POST'])
+@login_required
+def secondary_change():
+    """Swap the secondary champions, allowed only until the first secondary game is played."""
+    run = _my_run()
+    if not run or not run.secondary_lane:
+        return _fail('Primero elige tu rol secundario.')
+    if NuzlockeMatch.query.filter_by(run_id=run.id, pool='secondary').count():
+        return _fail('Ya jugaste con tus secundarios: no se pueden cambiar.')
+    current = run.champions.filter_by(pool='secondary').all()
+    picks, error = _chosen_champions(run, run.secondary_lane, len(current) or flexroom.SECONDARY_START)
+    if error:
+        return _fail(error)
+    for champ in current:
+        db.session.delete(champ)
+    db.session.flush()
+    for champ in picks:
+        _add_champion(run, champ, pool='secondary')
+    db.session.commit()
+    return jsonify({'success': True, 'champions': _champions_json(picks)})
 
 
 @nuzlocke_bp.route('/secondary/bonus', methods=['POST'])
@@ -243,12 +281,14 @@ def secondary_bonus():
         return _fail('Ya tienes tu tercer campeón secundario.')
     if flexroom.secondary_wins(run) < flexroom.SECONDARY_BONUS_WINS:
         return _fail(t('Necesitas {n} victorias en tu rol secundario.', n=flexroom.SECONDARY_BONUS_WINS))
-    picks = _draw_secondary(run, 1)
-    if not picks:
-        return _fail('No quedan campeones para sortear.')
+    current = [c.champion_id for c in run.secondary_champions()]
+    picks, error = _chosen_champions(run, run.secondary_lane, 1, exclude=current)
+    if error:
+        return _fail(error)
+    _add_champion(run, picks[0], pool='secondary')
     run.secondary_bonus_claimed = True
     db.session.commit()
-    return jsonify({'success': True, 'champions': [{'id': c, 'img': ddragon.champion_img(c)} for c in picks]})
+    return jsonify({'success': True, 'champions': _champions_json(picks)})
 
 
 # --- History ---------------------------------------------------------------

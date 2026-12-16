@@ -197,10 +197,14 @@ def feed_data():
 # ---------------------------------------------------------------------------
 def secondary_info(run):
     """The secondary role card of the profile."""
+    from app.models import NuzlockeMatch
+    from app.routes.nuzlocke import secondary_choices
     if not run.secondary_lane:
-        return {'lane': None, 'choices': [l for l in NUZLOCKE_LANES if l != run.lane.upper()]}
+        choices = [l for l in NUZLOCKE_LANES if l != run.lane.upper()]
+        return {'lane': None, 'choices': choices, 'pools': {l: secondary_choices(run, l) for l in choices}}
     champs = run.secondary_champions()
     wins = flexroom.secondary_wins(run)
+    played = NuzlockeMatch.query.filter_by(run_id=run.id, pool='secondary').count() > 0
     return {'lane': run.secondary_lane, 'lane_img': lane_icon(run.secondary_lane), 'champions': champs,
             'opgg_lane': OPGG_LANES.get(run.secondary_lane, 'jungle'),
             'alive': sum(1 for c in champs if c.is_alive), 'wins': wins,
@@ -208,7 +212,10 @@ def secondary_info(run):
             'bonus_ready': (not run.secondary_bonus_claimed and len(champs) < flexroom.SECONDARY_MAX
                             and wins >= flexroom.SECONDARY_BONUS_WINS),
             'bonus_done': run.secondary_bonus_claimed or len(champs) >= flexroom.SECONDARY_MAX,
-            'closed': bool(champs) and not any(c.is_alive for c in champs)}
+            'closed': bool(champs) and not any(c.is_alive for c in champs),
+            'can_change': bool(champs) and not played,
+            'current': [c.champion_id for c in champs],
+            'pools': {run.secondary_lane: secondary_choices(run, run.secondary_lane)}}
 
 
 @main_bp.route('/summoner/<name>/<tag>')

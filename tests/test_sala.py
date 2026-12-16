@@ -149,19 +149,25 @@ def test_secondary_pick_and_bonus_unlock(client, fake_riot):
     ana = make_user(fake_riot, 'Ana')
     login(client, 'Ana')
     run = give_run(ana, 'MIDDLE')
-    assert client.post('/nuzlocke/secondary', json={'lane': 'MIDDLE'}).status_code == 400
-    r = client.post('/nuzlocke/secondary', json={'lane': 'TOP'}).json
-    assert r['success'] and len(r['champions']) == flexroom.SECONDARY_START
-    assert client.post('/nuzlocke/secondary', json={'lane': 'JUNGLE'}).status_code == 400
-    assert client.post('/nuzlocke/secondary/bonus').status_code == 400
+    assert client.post('/nuzlocke/secondary', json={'lane': 'MIDDLE', 'champions': ['Ahri', 'Zed']}).status_code == 400
+    # The champions are chosen: they must be two different ones from that lane's pool.
+    assert client.post('/nuzlocke/secondary', json={'lane': 'TOP'}).status_code == 400
+    assert client.post('/nuzlocke/secondary', json={'lane': 'TOP', 'champions': ['Darius', 'Darius']}).status_code == 400
+    assert client.post('/nuzlocke/secondary', json={'lane': 'TOP', 'champions': ['Darius', 'Caitlyn']}).status_code == 400
+    assert client.post('/nuzlocke/secondary', json={'lane': 'TOP', 'champions': ['Darius', 'Garen']}).status_code == 400  # Garen is in the main team
+    r = client.post('/nuzlocke/secondary', json={'lane': 'TOP', 'champions': ['Darius', 'Fiora']}).json
+    assert r['success'] and [c['id'] for c in r['champions']] == ['Darius', 'Fiora']
+    assert client.post('/nuzlocke/secondary', json={'lane': 'JUNGLE', 'champions': ['Vi', 'Lee']}).status_code == 400
+    assert client.post('/nuzlocke/secondary/bonus', json={'champions': ['Riven']}).status_code == 400
 
     for i in range(flexroom.SECONDARY_BONUS_WINS):
         db.session.add(NuzlockeMatch(run_id=run.id, match_id=f'W{i}', champion_name='x', win=True,
                                      date=i, pool='secondary'))
     db.session.commit()
-    assert client.post('/nuzlocke/secondary/bonus').json['success']
+    assert client.post('/nuzlocke/secondary/bonus', json={'champions': ['Darius']}).status_code == 400  # already his
+    assert client.post('/nuzlocke/secondary/bonus', json={'champions': ['Riven']}).json['success']
     assert len(run.secondary_champions()) == flexroom.SECONDARY_MAX
-    assert client.post('/nuzlocke/secondary/bonus').status_code == 400
+    assert client.post('/nuzlocke/secondary/bonus', json={'champions': ['Gnar']}).status_code == 400
     # The main team and its summary ignore the secondary pool.
     assert len(sync.run_summary(run)['champions']) == len(TEAM)
 
@@ -295,3 +301,17 @@ def test_joining_after_the_draw_takes_what_is_free(client, fake_riot):
     assert roles[caro.id] == ('free', None)  # Mid is Ana's and Caro has no secondary
     # Games from before they joined do not count with the room role.
     assert flexroom.assignment_at(beto.id, to_ms(utcnow() - timedelta(minutes=20))) is None
+
+
+def test_secondary_champions_can_change_until_played(client, fake_riot):
+    ana = make_user(fake_riot, 'Ana')
+    login(client, 'Ana')
+    run = give_run(ana, 'MIDDLE')
+    client.post('/nuzlocke/secondary', json={'lane': 'BOTTOM', 'champions': ['Yasuo', 'Swain']})
+    r = client.post('/nuzlocke/secondary/champions', json={'champions': ['Caitlyn', 'Ashe']}).json
+    assert r['success'] and sorted(c.champion_id for c in run.secondary_champions()) == ['Ashe', 'Caitlyn']
+    assert [c.position_slot for c in run.secondary_champions()] == [1, 2]
+    db.session.add(NuzlockeMatch(run_id=run.id, match_id='S1', champion_name='Ashe', win=False, date=1,
+                                 pool='secondary'))
+    db.session.commit()
+    assert client.post('/nuzlocke/secondary/champions', json={'champions': ['Ashe', 'Sivir']}).status_code == 400

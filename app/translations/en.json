@@ -501,5 +501,18 @@
  "¿Salir de la sala? Desde ahora tus partidas dejan de contar con el rol que te tocó.": "Leave the room? From now on your games stop counting with your drawn role.",
  "¿Salir de la sala?": "Leave the room?",
  "¿Terminar la sesión para todos? Las partidas que ya jugaron quedan contadas.": "End the session for everyone? The games already played still count.",
- "¿Cerrar la sala para todos?": "Close the room for everyone?"
+ "¿Cerrar la sala para todos?": "Close the room for everyone?",
+ "Elegí la línea que cubrís si a otro del grupo le toca la tuya, y 2 campeones de esa línea, aparte de tu equipo principal.": "Pick the lane you cover if someone else in the group gets yours, and 2 champions for it, apart from your main team.",
+ "Cambiar campeones": "Change champions",
+ "hasta que juegues tu primera partida con ellos": "until you play your first game with them",
+ "Buscar campeón": "Search champion",
+ "Confirmar": "Confirm",
+ "Elegí tu tercer campeón de {lane}": "Pick your third {lane} champion",
+ "Elegí {n} campeones de {lane}": "Pick {n} {lane} champions",
+ "Ningún campeón coincide.": "No champion matches.",
+ "{a} de {b} elegidos": "{a} of {b} picked",
+ "Elegí {n} campeones.": "Pick {n} champions.",
+ "Elegí un campeón.": "Pick a champion.",
+ "Ese campeón no se puede elegir para esa línea.": "That champion cannot be picked for that lane.",
+ "Ya jugaste con tus secundarios: no se pueden cambiar.": "You already played with your secondary champions: they cannot be changed."
 }

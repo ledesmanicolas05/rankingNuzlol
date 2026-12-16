@@ -245,10 +245,10 @@
                         <span class="history-sub">{{ t('Se juega solo cuando la ruleta de la Sala Flex te manda a otra línea') }}</span>
                     </header>
                     {% if not sec.lane %}
-                        <p class="secondary-lead">{{ t('Elegí la línea que cubrís si a otro del grupo le toca la tuya. Te tocan 2 campeones al azar de esa línea, aparte de tu equipo principal.') }}</p>
+                        <p class="secondary-lead">{{ t('Elegí la línea que cubrís si a otro del grupo le toca la tuya, y 2 campeones de esa línea, aparte de tu equipo principal.') }}</p>
                         <div class="secondary-picks" role="group" aria-label="{{ t('Elegí tu rol secundario') }}">
                             {% for lane in sec.choices %}
-                            <button type="button" class="secondary-pick" onclick="pickSecondary({{ lane|tojson|forceescape }})">
+                            <button type="button" class="secondary-pick" onclick="openSecPicker('pick', {{ lane|tojson|forceescape }}, {{ 2 }})">
                                 <img src="{{ lane_icon(lane) }}" alt=""><span>{{ t(lane_label(lane)) }}</span>
                             </button>
                             {% endfor %}
@@ -270,7 +270,7 @@
                             {% if sec.closed %}
                                 <p class="secondary-note is-bad">{{ t('Cayeron todos tus secundarios: si perdés el sorteo, jugás libre.') }}</p>
                             {% elif is_owner and sec.bonus_ready %}
-                                <button type="button" class="reward-card reward-division secondary-bonus" onclick="claimSecondaryBonus(this)">
+                                <button type="button" class="reward-card reward-division secondary-bonus" onclick="openSecPicker('bonus', {{ sec.lane|tojson|forceescape }}, 1)">
                                     <span class="reward-icon"><i class="fa-solid fa-unlock" aria-hidden="true"></i></span>
                                     <span class="reward-text"><strong>{{ t('¡Ganaste {n} partidas cubriendo otra línea!', n=sec.goal) }}</strong><span>{{ t('Desbloqueá tu tercer campeón secundario.') }}</span></span>
                                     <span class="reward-cta">{{ t('Desbloquear') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
@@ -278,7 +278,28 @@
                             {% else %}
                                 <p class="secondary-note">{{ t('Cada victoria en el secundario da 25% más de puntos.') }}{% if not sec.bonus_done %} {{ t('Con {n} victorias desbloqueás un tercer campeón.', n=sec.goal) }}{% endif %}</p>
                             {% endif %}
+                            {% if is_owner and sec.can_change %}
+                                <button type="button" class="secondary-change" onclick="openSecPicker('change', {{ sec.lane|tojson|forceescape }}, {{ sec.current|length }})">
+                                    <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>{{ t('Cambiar campeones') }}
+                                    <small>{{ t('hasta que juegues tu primera partida con ellos') }}</small>
+                                </button>
+                            {% endif %}
                         </div>
+                    {% endif %}
+                    {% if is_owner %}
+                    <div class="sec-picker" id="sec-picker" hidden>
+                        <div class="sec-picker-head">
+                            <p class="sec-picker-title" id="sec-picker-title"></p>
+                            <label class="sec-picker-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                                <input type="search" id="sec-picker-q" placeholder="{{ t('Buscar campeón') }}" aria-label="{{ t('Buscar campeón') }}" autocomplete="off"></label>
+                        </div>
+                        <div class="sec-picker-grid" id="sec-picker-grid" role="group" aria-labelledby="sec-picker-title"></div>
+                        <div class="sec-picker-foot">
+                            <span class="sec-picker-count" id="sec-picker-count" aria-live="polite"></span>
+                            <button type="button" class="sala-btn sala-btn-ghost" onclick="closeSecPicker()">{{ t('Cancelar') }}</button>
+                            <button type="button" class="sala-btn sala-btn-primary" id="sec-picker-ok" disabled onclick="confirmSecPicker()">{{ t('Confirmar') }}</button>
+                        </div>
+                    </div>
                     {% endif %}
                 </section>
                 {% endif %}
@@ -432,18 +453,63 @@
 </div>
 
 <script>
-    function pickSecondary(lane) {
-        const picks = document.querySelectorAll('.secondary-pick');
-        picks.forEach(b => b.disabled = true);
-        postJSON('/nuzlocke/secondary', {lane}).then(res => {
-            if (!res.success) { showToast(res.message); picks.forEach(b => b.disabled = false); return; }
-            location.reload();
-        });
+    // --- Secondary champions: the player chooses them from the lane's pool ---------
+    const SEC_POOLS = {{ (nuzlocke.secondary.pools if nuzlocke and nuzlocke.secondary else {})|tojson }};
+    const SEC_CURRENT = {{ (nuzlocke.secondary.current if nuzlocke and nuzlocke.secondary and nuzlocke.secondary.current else [])|tojson }};
+    const SEC_LANES = {TOP: 'Top', JUNGLE: 'Jungla', MIDDLE: 'Mid', BOTTOM: 'ADC', SUPPORT: 'Support'};
+    let sec = null;
+
+    function openSecPicker(mode, lane, count) {
+        sec = {mode, lane, count, chosen: []};
+        const laneName = T(SEC_LANES[lane] || lane);
+        document.getElementById('sec-picker-title').textContent = mode === 'bonus'
+            ? T('Elegí tu tercer campeón de {lane}', {lane: laneName})
+            : T('Elegí {n} campeones de {lane}', {n: count, lane: laneName});
+        const q = document.getElementById('sec-picker-q');
+        q.value = '';
+        const box = document.getElementById('sec-picker');
+        box.hidden = false;
+        renderSecPicker();
+        box.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+        q.focus({preventScroll: true});
     }
-    function claimSecondaryBonus(btn) {
-        btn.disabled = true;
-        postJSON('/nuzlocke/secondary/bonus').then(res => {
-            if (!res.success) { showToast(res.message); btn.disabled = false; return; }
+    function closeSecPicker() { document.getElementById('sec-picker').hidden = true; sec = null; }
+
+    function renderSecPicker() {
+        if (!sec) return;
+        const q = document.getElementById('sec-picker-q').value.trim().toLowerCase();
+        const pool = (SEC_POOLS[sec.lane] || []).filter(id => sec.mode !== 'bonus' || !SEC_CURRENT.includes(id))
+            .slice().sort((a, b) => a.localeCompare(b));
+        const shown = pool.filter(id => !q || id.toLowerCase().includes(q));
+        document.getElementById('sec-picker-grid').innerHTML = shown.length ? shown.map(id => {
+            const on = sec.chosen.includes(id);
+            return `<button type="button" class="sec-champ${on ? ' is-on' : ''}" data-id="${esc(id)}" aria-pressed="${on}">
+                <img src="https://ddragon.leagueoflegends.com/cdn/${ddragonVersion}/img/champion/${encodeURIComponent(id)}.png" alt="" loading="lazy"><span>${esc(id)}</span></button>`;
+        }).join('') : `<p class="sec-picker-empty">${T('Ningún campeón coincide.')}</p>`;
+        document.getElementById('sec-picker-count').textContent = T('{a} de {b} elegidos', {a: sec.chosen.length, b: sec.count});
+        document.getElementById('sec-picker-ok').disabled = sec.chosen.length !== sec.count;
+    }
+
+    document.getElementById('sec-picker')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.sec-champ');
+        if (!btn || !sec) return;
+        const id = btn.dataset.id;
+        if (sec.chosen.includes(id)) sec.chosen = sec.chosen.filter(x => x !== id);
+        else {
+            sec.chosen.push(id);
+            if (sec.chosen.length > sec.count) sec.chosen.shift();  // picking one more swaps out the oldest
+        }
+        renderSecPicker();
+    });
+    document.getElementById('sec-picker-q')?.addEventListener('input', renderSecPicker);
+
+    function confirmSecPicker() {
+        if (!sec || sec.chosen.length !== sec.count) return;
+        const ok = document.getElementById('sec-picker-ok');
+        ok.disabled = true;
+        const url = {pick: '/nuzlocke/secondary', change: '/nuzlocke/secondary/champions', bonus: '/nuzlocke/secondary/bonus'}[sec.mode];
+        postJSON(url, {lane: sec.lane, champions: sec.chosen}).then(res => {
+            if (!res.success) { showToast(res.message); ok.disabled = false; return; }
             location.reload();
         });
     }

@@ -7,6 +7,15 @@
         "rule": "overused-font",
         "value": "instrument serif",
         "createdAt": "2026-12-14T14:51:23.163Z"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "app/templates/summoner_profile.html"
+        ],
+        "createdAt": "2026-12-16T13:42:33.214Z",
+        "reason": "Claude triage: setup-slot preview img is hidden by CSS (.slot-img-preview display:none) until JS sets its src; predates this session (commit ca66295)"
       }
     ]
   }
