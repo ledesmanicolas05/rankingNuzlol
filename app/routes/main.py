@@ -27,6 +27,14 @@ from app.views_helpers import infinite_roulette, lane_icon
 log = logging.getLogger(__name__)
 main_bp = Blueprint('main', __name__)
 
+# Riot Developer Portal ownership check for the production API key application.
+RIOT_VERIFICATION_CODE = 'ccb7530e-b30d-4bb1-b93e-26456469d9a7'
+
+
+@main_bp.route('/riot.txt')
+def riot_verification():
+    return current_app.response_class(RIOT_VERIFICATION_CODE, mimetype='text/plain')
+
 MATCH_ID_RE = re.compile(r'^[A-Z0-9]{2,6}_\d{5,15}$')
 NUZLOCKE_HISTORY_FIRST_PAGE = 10
 

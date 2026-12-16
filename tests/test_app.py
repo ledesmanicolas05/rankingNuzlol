@@ -391,3 +391,10 @@ def test_dev_infinite_roulette_only_for_named_account_outside_production(client,
         assert infinite_roulette(ana) and not infinite_roulette(beto)
         app.config['IS_PRODUCTION'] = True
         assert not infinite_roulette(ana)
+
+
+def test_riot_verification_file_serves_only_the_code(client):
+    resp = client.get('/riot.txt')
+    assert resp.status_code == 200
+    assert resp.mimetype == 'text/plain'
+    assert resp.get_data(as_text=True) == 'ccb7530e-b30d-4bb1-b93e-26456469d9a7'
